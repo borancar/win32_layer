@@ -143,7 +143,7 @@ Byte matching compiles every source on its own, so each file declares the view o
 touches, a full local class for a constructor match). The native link merges same-named symbols: one constructor, one destructor,
 one `??_G` for all views. Two checks, both cheap, after every round that adds a local class with a real constructor:
 - **Functions**: list every symbol defined by more than one object and compare the bodies (the first in link order wins among weak
-  copies, so run it in link order and in any other order: a result that depends on the order is a bug waiting for a new file name).
+  copies, so run it in link order and in any other order: a result that depends on the order is a bug waiting for a new file name). A link of the same objects with the ORIGINAL linker is the stricter form of this check: it names the kept copy of every pick-any COMDAT and checks each relocation target (`translation-units.md`).
   The usual offender is a constructor view that leaves the virtual destructor implicit: its `??_G` calls the base's destructor and
   skips the class's own. Declaring `virtual ~T();` in the view is byte-neutral for the constructor.
 - **Types**: dump the record layouts per source (`clang -Xclang -fdump-record-layouts`) and compare them per name. Most differences

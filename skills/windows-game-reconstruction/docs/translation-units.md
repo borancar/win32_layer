@@ -1,0 +1,162 @@
+# The whole-image link, and regrouping sources into the original translation units
+
+Referenced from `SKILL.md`, later stages. Measured with the VC8 linker (8.00.50727) on a reconstruction of
+about 12,700 matched functions whose sources had grown as one file per matching session, not per original
+translation unit (TU).
+
+Per-object byte matching compiles every source alone and counts a function identical when ANY object's copy
+is. A linker keeps ONE copy. The whole-image link shows which one, and is the gate that makes moving
+functions between files safe.
+
+## The whole-image link as a check
+
+Link every object of the matching build with the original linker and compare the result with the original
+image function by function (relocated fields masked, every relocation target checked by address). The aim is
+a check that runs in seconds after each round, not an address-identical image.
+
+**Two links.**
+
+- **Forced**, for the inventory: `/FORCE:MULTIPLE /FORCE:UNRESOLVED /OPT:NOREF /OPT:NOICF /NODEFAULTLIB`.
+  Report the duplicate definitions (compare their bodies), the pick-any COMDATs whose copies differ, and the
+  unresolved externals by kind.
+- **Clean**, for the comparison. In scratch copies of the objects: every unresolved external becomes an
+  absolute symbol at its original address (one generated COFF object; import names take the original's IAT
+  slots), known duplicates become pick-any, uniquely named statics are made public (an incremental map lists
+  public symbols only), and the objects are ordered as below. The linked code then calls and addresses the
+  original's addresses, so each function compares exactly.
+
+**Linker facts.**
+
+- `/INCREMENTAL` is ignored under `/FORCE` and under `/ORDER` (LNK4075). If the original was linked
+  incrementally (a jump-thunk table at the head of `.text`, padding after every function), a comparable
+  layout needs a link with neither; with it most matched functions took exactly the original's slot, padding
+  included.
+- For an absolute symbol the linker adds the image base on a REL32 fixup and not on a DIR32 one. Give a
+  called symbol `address - ImageBase`; a symbol both called and addressed then comes out one image base
+  apart in one of the two uses, which the comparer must accept.
+- An incremental link lays objects out in command-line order and functions in the compiler's order.
+- A second link of the same directory can give other bytes than the first. Compare only a fresh
+  prepare-and-link.
+
+**What it finds that per-object matching cannot.**
+
+| finding | meaning |
+|---|---|
+| duplicate definitions with different bodies | two files define one name differently (a plain link stops with LNK2005); `make match` accepted whichever was right |
+| pick-any COMDATs whose copies differ | no linker message at all: inline constructors and destructors, `??_G`, RTTI of partial class views |
+| matched, but different in the linked image | the kept copy is not the matched one |
+| identical bytes, wrong relocation target | the kept copy calls another function (a `??_G` calling the base's destructor) |
+| a matched function missing from the link | a move stranded it: a static duplicated into a second file, a constructor left in the wrong object |
+
+Track the five counts and treat any rise as an error. Keep a short list of the entries left on purpose, each
+with its reason. For ports that are not matched yet, compare the SET of callees with the original's: a
+callee only the port has is an inlined call in the original or a wrong binding.
+
+The same wrong copy can win in the second (host-compiler) link, where it is a behaviour bug: a destructor
+that skips the class's own, a constructor that leaves members uninitialised, a base constructor without its
+registration call. A host-side check of duplicate symbols overlaps this one only partly (functions that are
+`static` under one compiler and external under the other; deleting destructors and RTTI are emitted
+differently): run both.
+
+## Which copy the linker keeps
+
+- **A pick-any COMDAT: the first object in link order.**
+- **`??_G` (the scalar deleting destructor) is emitted by every object that emits the class's vtable.** Only
+  a copy made where the destructor is defined or visible inline has it inlined; a copy made from a view that
+  declares no destructor calls the BASE's. Declare `virtual ~T();` in every view (byte-neutral for a
+  constructor), and keep constructor and destructor in one file: one TU per class.
+- **Order the objects by the first function each object ALONE defines**, not by its lowest function
+  address. Pick-any copies of a widely inlined constructor pull unrelated objects to the front and change
+  the winners; this one key cured three of six matched-but-different entries.
+
+**Cures for a wrong winner**, in the order to try:
+
+| cause | cure |
+|---|---|
+| the constructor's file makes `??_G` and the destructor lives elsewhere | merge the two files (the TU table usually says they were one), or define the destructor `inline` beside the constructor |
+| a stand-in class with an implicit constructor; a derived constructor inlines it and skips the real one's work | declare the constructor in the stand-in |
+| two types under one name with different constructor bodies (empty against zeroing) | distinct type names; a type derived from the shared one still emits a second copy of the base's constructor |
+| a function with function-local statics is `inline` in one file and ordinary in another (the guards differ) | make both ordinary definitions when both TUs need the body in view |
+| the copies differ only in store order or in an equivalent callee | leave it, on the list of known entries |
+
+A cure that costs a match elsewhere (the inline order is the one a neighbouring constructor needs) is not
+applied; the entry stays on the list.
+
+## Regrouping into the original translation units
+
+An address-exact `.text` needs one object per original TU with its functions in the original order. Session
+files, generated grab-bags (accessors, trivial functions, destructors) and partial-view copies must dissolve
+into TU files. Pause the byte matcher first: the regroup moves most functions between files.
+
+**Measure**: the objects whose functions form one contiguous run of the image against those that interleave
+with another object, and the count of functions still in grab-bag files.
+
+**Tools.**
+
+- A span report: per object, its functions by original address and whether the run is contiguous.
+- A mover: one function with what it needs (types, declarations, static helpers) into a target file, placed
+  by address. It compiles source and target and restores every file it touched when the identical count of
+  the two objects falls.
+- A chunker for runs of grab-bag functions with no foreign function between them: one new file per run,
+  named by its first address.
+- One check script that runs every gate below.
+
+**Where a function goes.**
+
+- **Home block**: an object's largest run of consecutive functions in image order is its home and stays. A
+  listed grab-bag has no home and dissolves entirely.
+- **Sandwich**: any other block goes to the file whose functions surround it in the image; failing that to
+  the neighbour of the same class; failing that to a new file named by address and class.
+- A constructor or destructor already at the head of its own file is excluded from re-planning.
+- Matched pick-any instances (template members, inline destructors) that only a grab-bag object emits need a
+  new home that instantiates them before the grab-bag is deleted.
+
+**Gates, after every batch.** All of them; the first alone passed three moves that dropped a function out of
+the link.
+
+1. The match count, with zero different.
+2. The identical SET by address, diffed against the set before the batch.
+3. The whole-image link counts: identical in the image, matched-but-different, wrong targets, duplicates
+   with different bodies.
+4. The layout check: one size and one set of offsets per class name across all views.
+5. The second (native) build builds.
+6. The native run: the replay suite, and the EXIT STATUS of each scenario.
+
+**Deleting a file and diffing the identical set is the authoritative test of what the file still carried.**
+A listing of its remaining functions misses the pick-any instances it alone emits.
+
+**Moves that are blocked, and what unblocks them.**
+
+| blocked because | sign | do |
+|---|---|---|
+| a neighbour in the old file INLINES the function: in the new TU the neighbour's (or the stand-in's) bytes change | the match falls by 1 to 6 on a move that compiled | move the function TOGETHER with the neighbour that inlines it |
+| the winning pick-any copy must see the constructor or destructor | gate 3 rises, gate 1 holds | move it with the object that holds the constructor, into an object that sorts ahead of the competing copies |
+| a `static` helper is shared by callers now in two or three files | each file has its own copy; with a non-unique name it cannot be made public and the comparer loses the function | move the callers into one file first |
+| the spans of several objects overlap | one unmoved object keeps the others interleaving | resolve the group in one batch |
+| the function is written against a partial view with invented members or other bases | it does not compile in the file that has the real class | rewrite it against the real class by hand |
+
+About one move in ten of a large pass was reverted for the first reason. In the same pass about four in ten
+were skipped on compile errors (undeclared names, a type defined twice), which a fixer for missing
+declarations reduces.
+
+**Pitfalls.**
+
+- **A header the mover injects into the target can flip bytes in ANOTHER function of that TU.** Give the
+  moved function a local partial view instead.
+- **A different preprocessor environment changes code** (`#pragma intrinsic`, defines). A macro that selects
+  an out-of-line destructor must precede the FIRST include of its header.
+- **Copied global variable definitions** in new files are LNK2005 in the image link. Copy declarations only.
+- **Copied host-compiler-only declaration blocks** can redefine a header's template and break the native
+  build while the matching build passes.
+- **A partial view copied into three or more files** (one with an anonymous union here) trips the layout
+  check: make it a shared view header.
+- **A member that is virtual in one view and plain in another has two decorated names.** Moving it between
+  such views loses its symbol row; carry the declaration of the target's view. (Reported by the regroup
+  passes; not measured separately.)
+- **Two different types with one name are not merged by a move.** Rename one on the move.
+- **A stand-in turning into the real function exposes what leaned on the stand-in.** A dummy global defined
+  only so that its destructor runs at exit was smaller than the bytes its destructor chain reads; harmless
+  while a link of that chain was an empty stand-in, an invalid `free` at exit in most scenarios once the
+  move made it real. Give such an object its real size, and read the exit status (gate 6).
+- **New files start as partial TUs**, so the interleaving count can rise during the first passes. Judge the
+  work by the grab-bag count until the grab-bags are gone.

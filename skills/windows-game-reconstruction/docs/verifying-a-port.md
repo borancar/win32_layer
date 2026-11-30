@@ -97,3 +97,39 @@ side by side, live, on the same input**, compared as they go.
   structures and globals; assets are data. Port existing reconstructed
   functions only (no invented functions); keep the byte-match baseline
   (`make match`) from falling while porting.
+
+## When the replay suite starts failing
+
+A lockstep replay suite (the port against the hybrid, frame hashes per scenario) is the only gate that
+compares behaviour. The byte match, both links, the identical set and the whole-image link
+(`translation-units.md`) are static: each of the following passed all of them.
+
+| change | what broke | seen as |
+|---|---|---|
+| a byte match bound a named reference to a temporary through a reference-returning helper | the reference dangles in the port's compiler; a later test read dead stack | extra message pumps from the first gameplay frame, in most scenarios |
+| call arguments reordered to reproduce right-to-left evaluation | two values landed in each other's parameter slots | a mismatch after about 12,000 frames in two long scenarios only |
+| a stand-in function became the real one | a dummy object was smaller than what its destructor reads | an abort at exit: frames all equal, exit status non-zero |
+
+The source rules are in `byte-matching.md`, section 13, 'Matches that break the second build'.
+
+- **Keep long scenarios, and check the exit status.** Short scenarios did not reach the second case; a
+  frame comparison alone does not see the third.
+- **When the suite fails with no source change you can point to, bisect before blaming the environment.**
+  1. Run ONE short failing scenario on the per-revision binaries kept from earlier runs. Each takes
+     seconds, and the result separates 'the environment changed' (old binaries that passed now fail)
+     from 'the code changed' (they still pass).
+  2. If the code changed: `git bisect run` with a script that builds the revision and runs that one
+     scenario. About a minute per step found the commit among 570.
+  3. Inside the commit, bisect by FILE with new commits that restore one file at a time. Do not reset.
+  4. On a crash or an abort, run the smallest failing scenario under a debugger and read the backtrace
+     before reasoning from the change.
+- **A clean build that disagrees with the incremental tree is a finding.** Here the suite kept passing in
+  a long-lived incremental build tree for days after the breaking commit, while clean builds of the same
+  revisions came up a frame short in a few scenarios; that difference was first recorded as a quirk of
+  the clean mode, and the incremental mode was declared authoritative. How the incremental tree hid the
+  regression, and whether the frame-short clean runs were the same defect, was not established. Rule: every revision that is pushed or used as a reference passes from a
+  CLEAN build, and a disagreement between the two modes is bisected, not explained.
+- **Know which mode a control run used.** A fresh worktree has no incremental tree and behaves as a clean
+  build whatever flag is passed. A control at the unchanged HEAD that fails the same way as the working
+  tree points at the mode or the base, not at the change under test.
+- **Keep the binary of every revision the suite has run**, by revision. They make step 1 possible.

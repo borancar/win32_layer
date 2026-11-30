@@ -155,12 +155,13 @@ Read the file for the stage you are in.
 
 | stage | file |
 |---|---|
-| Replacing functions piecewise and verifying a port (side by side, Lua control socket, hot patching, the hook DLL) | `docs/verifying-a-port.md` |
+| Replacing functions piecewise and verifying a port (side by side, Lua control socket, hot patching, the hook DLL); bisecting a replay suite that starts failing | `docs/verifying-a-port.md` |
 | What the first full port taught (four builds, differential testing, signatures, layouts, drift checks) | `docs/armymen2-lessons.md` |
 | Running the original compiler on Linux (VC8 `cl.exe`, `link.exe`) | `docs/original-compiler.md` |
 | Byte matching: ideas with their survival status, per compiler | `docs/byte-matching.md` |
 | Typing the structs a matched port still reaches by raw offset, without losing a match (method, pitfalls, field naming) | `docs/typing-structs.md` |
 | Register allocation, per compiler | `docs/vc6-regalloc.md`, `docs/vc8-regalloc.md` |
+| Linking every matched object with the original linker as a check (which copy wins, wrong call targets), and regrouping the sources into the original translation units (gates, blocked moves) | `docs/translation-units.md` |
 
 ### Native build: the original code is never run
 
@@ -207,6 +208,9 @@ instruction pattern. The register notes are `docs/vc6-regalloc.md` and
    every change. Count distinct addresses, after a clean build.
 7. **Re-read section 1 of `docs/byte-matching.md` before trusting a score**
    or declaring a function unmatchable.
+   A byte match is not a behaviour check: run the replay suite from a clean
+   build before pushing a batch (`docs/verifying-a-port.md`, 'When the replay
+   suite starts failing').
 8. **Record every matching idea in `docs/byte-matching.md`, not here:** the
    compiler tag (`[vc6]`, `[vc8]`, `[vc8 rtm]`), the function, the figures
    before and after, and its status. Search the log for a later revert first.
