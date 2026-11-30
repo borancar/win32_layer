@@ -122,6 +122,14 @@ the link.
 5. The second (native) build builds.
 6. The native run: the replay suite, and the EXIT STATUS of each scenario.
 
+**The gates see matched functions only; parked ports need their own sweep.** A near miss that moves can lose
+the inline body of a callee, a real definition it needs earlier in the same file, or a file-local declaration
+setting (a `throw()` macro), and grow by hundreds of diff lines with every gate green. Measure every parked
+port before and after the regroup with ONE measuring script (the pre-regroup revision compiled in a temporary
+worktree), compare the two tables and restore each port that grew: `byte-matching.md`, section 13, 'Parked
+ports after a regroup'. In one sweep of about 330 parked ports two had grown, and the comparison exposed a
+third, older loss of the same kind.
+
 **Deleting a file and diffing the identical set is the authoritative test of what the file still carried.**
 A listing of its remaining functions misses the pick-any instances it alone emits.
 
@@ -130,6 +138,7 @@ A listing of its remaining functions misses the pick-any instances it alone emit
 | blocked because | sign | do |
 |---|---|---|
 | a neighbour in the old file INLINES the function: in the new TU the neighbour's (or the stand-in's) bytes change | the match falls by 1 to 6 on a move that compiled | move the function TOGETHER with the neighbour that inlines it |
+| a caller in the NEW file needs the function's body: the image inlines it there, or the original had both in one unit | the caller (often a parked port, so no gate moves) now calls where the image has no call | an identical `inline` copy above the caller, or the real definition moved in front of it with an `inline` copy left for the old file's users; some callers accept only the real definition |
 | the winning pick-any copy must see the constructor or destructor | gate 3 rises, gate 1 holds | move it with the object that holds the constructor, into an object that sorts ahead of the competing copies |
 | a `static` helper is shared by callers now in two or three files | each file has its own copy; with a non-unique name it cannot be made public and the comparer loses the function | move the callers into one file first |
 | the spans of several objects overlap | one unmoved object keeps the others interleaving | resolve the group in one batch |
@@ -153,6 +162,8 @@ declarations reduces.
 - **A member that is virtual in one view and plain in another has two decorated names.** Moving it between
   such views loses its symbol row; carry the declaration of the target's view. (Reported by the regroup
   passes; not measured separately.)
+- **An address comment can now sit in two files** (the moved function and a copy or view left behind). Tools
+  that find a function's object by its comment pick the wrong one: map names to objects by symbol.
 - **Two different types with one name are not merged by a move.** Rename one on the move.
 - **A stand-in turning into the real function exposes what leaned on the stand-in.** A dummy global defined
   only so that its destructor runs at exit was smaller than the bytes its destructor chain reads; harmless
