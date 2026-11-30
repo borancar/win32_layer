@@ -141,7 +141,9 @@ Create at the start: `CLAUDE.md` (from `templates/CLAUDE.md`, fill `<...>`),
   straight to `master`; other users open a pull request (`CONTRIBUTING.md`).
 - `STATUS.md` leads with how much is matching, in functions and in bytes (a small
   script sums the sizes of the matched functions against the game's code bytes);
-  update that line in place every time, never as a log entry.
+  update that line in place every time, never as a log entry. Where the script
+  excludes an address range as library code, check that no game function lies
+  in it: a match there moves the per-address count and not the status line.
 - Keep `STATUS.md` near 100 lines: goal, numbers, rules in force, how to work,
   known defects, next steps. Replace stale numbers, delete what is done, move
   findings to `docs/`. Prune it when it passes 150 lines, after every

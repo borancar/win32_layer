@@ -173,7 +173,7 @@ Reading it against a port: count the image's uses by kind (rows 1-5), check whic
 - **Scratch rotation (SH1).** Single-use loads feeding one call rotate `eax`, `ecx`, `edx` in push order, and the rotation PERSISTS across separate calls (`f(a); f(b); f(c);` uses the three in turn); a value used twice through a named local takes ONE register; a trivial inline identity (`Id(x) { return x; }`) FOLDS and does not shift the phase (a phase shift needs a non-foldable inline, a real setter or getter); a store between two loads reschedules them.
 - **Cross-jump hosting (SH3).** The shared exit tail is hosted at the LAST identical epilogue in every standard form (if/else chain, early returns, `switch`, uniform epilogues, the big arm moved last). An image whose exits jump into the SUFFIX of the FIRST epilogue (`pop esi; ret` inside `pop edi; pop ebx; pop esi; ret`) is a layout wall; the flag form and a `goto` into the wanted arm are inert or worse. A shared `goto fin` merges the epilogue COUNT (three to two on one port), never the hosting position.
 
-## Whole-function levers found in ports (rounds K29-K44, Q3-Q53, O1-O5)
+## Whole-function levers found in ports (rounds K29-K44, Q3-Q53, O1-O7)
 
 `[vc8]` Observations from full ports; the rules they belong to are in `byte-matching.md`, section 13, last subsection.
 
@@ -210,3 +210,7 @@ Reading it against a port: count the image's uses by kind (rows 1-5), check whic
 - **Two zeros in two registers come from a constructed temporary assigned to a struct member, and the constructor's store order picks the registers**; literal arguments share one zero register.
 - **A pointer into a member array that reuses the base register (`add edi,N`) needs the array indexed through a real view**; raw offset arithmetic takes a second register.
 - **Two local arrays indexed by one offset register are two array objects**; a 2-D array or a struct of arrays becomes a pointer walk. On the one port tried the loop matched and the registers of the constants around it swapped.
+- **One frame slot with several tenants is declared as one object**: a record temporary, a later integer and a float point that occupy one slot are a union inside a struct local; a width/height pair that later shares its 8-byte cell with other records is a record local, not two ints (`byte-matching.md`, section 13, 'Local objects that are source structure').
+- **One float home rewritten several times is one variable assigned several times.**
+- **Stores through a local pointer to a sub-object (`T *t = &member;`) keep their source order in front of a float store into a sibling member**; direct member stores did not.
+- **A zero register is reused by the following compare after a constructed temporary (`m = Pair(v, 0)`) and re-materialised after a named default-constructed record (`Pair p; p.a = v; m = p;`)**: partial, one port each way.
