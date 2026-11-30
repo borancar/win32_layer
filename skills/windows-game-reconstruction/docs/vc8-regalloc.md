@@ -173,7 +173,7 @@ Reading it against a port: count the image's uses by kind (rows 1-5), check whic
 - **Scratch rotation (SH1).** Single-use loads feeding one call rotate `eax`, `ecx`, `edx` in push order, and the rotation PERSISTS across separate calls (`f(a); f(b); f(c);` uses the three in turn); a value used twice through a named local takes ONE register; a trivial inline identity (`Id(x) { return x; }`) FOLDS and does not shift the phase (a phase shift needs a non-foldable inline, a real setter or getter); a store between two loads reschedules them.
 - **Cross-jump hosting (SH3).** The shared exit tail is hosted at the LAST identical epilogue in every standard form (if/else chain, early returns, `switch`, uniform epilogues, the big arm moved last). An image whose exits jump into the SUFFIX of the FIRST epilogue (`pop esi; ret` inside `pop edi; pop ebx; pop esi; ret`) is a layout wall; the flag form and a `goto` into the wanted arm are inert or worse. A shared `goto fin` merges the epilogue COUNT (three to two on one port), never the hosting position.
 
-## Whole-function levers found in ports (rounds K29-K44, Q3-Q53, O1-O7)
+## Whole-function levers found in ports (rounds K29-K44, Q3-Q53, O1-O10)
 
 `[vc8]` Observations from full ports; the rules they belong to are in `byte-matching.md`, section 13, last subsection.
 
@@ -214,3 +214,9 @@ Reading it against a port: count the image's uses by kind (rows 1-5), check whic
 - **One float home rewritten several times is one variable assigned several times.**
 - **Stores through a local pointer to a sub-object (`T *t = &member;`) keep their source order in front of a float store into a sibling member**; direct member stores did not.
 - **A zero register is reused by the following compare after a constructed temporary (`m = Pair(v, 0)`) and re-materialised after a named default-constructed record (`Pair p; p.a = v; m = p;`)**: partial, one port each way.
+- **The base/index order of an indexed address (`[idx+ptr+N]` against `[ptr+idx+N]`) is not a register choice and not a spelling**: micro-tests tie it to the distinct live memory dereferences emitted BEFORE the access (a load through a just-loaded or returned pointer flips it with each one added, a virtual call before the loop flips it; parameter dereferences, global loads, repeated dereferences and everything after the access are inert). No code-neutral rewrite of the access moves it. Compare the dereferences ahead of the access in both listings; if they agree, class it as numbering residue (`byte-matching.md`, section 13, 'The base/index order of an indexed address is numbering residue').
+- **A result variable with a single `return` lives in memory; early constant returns fold it away.** The same single exit that keeps a `switch` result in its frame slot applies to a function of early-out tests.
+- **A loop variable zeroed once at function scope and reused by several cases' loops is a persistent zero register**; `for (j = 0; ...)` per loop is not.
+- **The assignment order of a small record's fields picks which field keeps a register** and which go to their homes (one port, a three-byte pixel record assigned last field first).
+- **A named local for the left operand of a chain's last test, in a nested `if`, loads that operand first** (12 -> 4 on one port); what was left was which scratch register carries a global into a call (an inline accessor for it was worse, a member spelling inert).
+- **A temporary in an inner block shares its cell with a later double**: the nested-block lifetime rule above, a second port.
