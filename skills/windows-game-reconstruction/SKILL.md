@@ -163,6 +163,7 @@ Read the file for the stage you are in.
 | Byte matching: ideas with their survival status, per compiler | `docs/byte-matching.md` |
 | Typing the structs a matched port still reaches by raw offset, without losing a match (method, pitfalls, field naming) | `docs/typing-structs.md` |
 | Register allocation, per compiler | `docs/vc6-regalloc.md`, `docs/vc8-regalloc.md` |
+| An unattended rewrite search over the unmatched functions (the loop, the safety properties, the rules with their value-preservation conditions, what it does not find) | `docs/rewrite-search.md` |
 | Linking every matched object with the original linker as a check (which copy wins, wrong call targets), and regrouping the sources into the original translation units (gates, blocked moves) | `docs/translation-units.md` |
 
 ### Native build: the original code is never run
@@ -202,7 +203,9 @@ instruction pattern. The register notes are `docs/vc6-regalloc.md` and
    one of those matches, add your compiler to its tag (`[vc6]` becomes
    `[vc6, vc8]`); when it fails, note that under the entry. When a family of
    near misses resists every spelling, try the other compiler revisions before
-   tuning further.
+   tuning further. Leave mechanical respelling of the whole unmatched list to
+   a rewrite search (`docs/rewrite-search.md`); treat what it keeps as closer
+   ports, not as recovered source.
 5. **Tune Kuna only when its C is wrong:** one `--option` at a time
    (`kuna docs options`); `--assert` for known prototypes (`--jobs 1`, no
    `--stream`).

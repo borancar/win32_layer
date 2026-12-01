@@ -1,0 +1,157 @@
+# An unattended rewrite search over the unmatched functions
+
+Referenced from `SKILL.md`, later stages, and from `byte-matching.md`, section 10. Measured with `[vc8]`
+(Visual C++ 2005 SP1, `/O2 /Gy /GR /EHsc`) on a reconstruction with about 320 unmatched functions left
+after every hand method had been through them.
+
+The search applies ONE behaviour-preserving source rewrite at a time to an unmatched function, compiles the
+one object, measures the function against the image and keeps the rewrite only if the function is strictly
+closer and nothing else in the object got worse. It runs for hours without supervision, so most of this file
+is about what makes that safe. What to expect of it is under 'What it found' and 'Limits': read those
+before building one.
+
+## The loop
+
+- **Targets.** Every function the screen lists as unmatched that has a source body and an object. Find the
+  object by the function's SYMBOL (`byte-matching.md`, section 13, 'Method'). Order by current distance,
+  smallest first, so a time limit cuts the far ones. Skip a target whose baseline does not build or has no
+  body; record why.
+- **One mutation per site.** Each rule returns every single-site rewrite of the function body as a
+  candidate (rule name, site, new body). Deduplicate candidates by text. Only the function's own body is
+  rewritten.
+- **Compile only that object.** Delete the object first: a failed compile must not measure the old one. A
+  candidate that does not compile is a rejected candidate, not an error.
+- **Measure the whole function.** Masked instruction diff against the image from the function's start to
+  the next function start, our side not cut at its last `ret`, the diff library's junk heuristic off. A
+  measure that stops at the first `ret` scores a rewrite that only moves a block behind an exit as a gain
+  (`byte-matching.md`, section 13, 'Method'). Use one measure for the whole run.
+- **Accept** only when BOTH hold: the target's figure drops strictly, and every function of the same object
+  that was identical before is identical after. The second test is not a formality: an unmatched function
+  can be inlined into a matched one in the same file, and a rewrite that helped the target broke its matched
+  caller. Equal figures are rejected (no drift through neutral rewrites).
+- **Headers are never edited.** A header change moves code in files the run does not measure
+  (`byte-matching.md`, section 11). Refuse by path: the writer accepts source files under the source tree
+  and nothing else.
+- **Greedy with a depth limit.** Measure every candidate against the current base, apply the best accepted
+  one, regenerate the candidates from the new body, repeat up to a small depth (four here) or until nothing
+  is accepted. Most improved targets took one step; two of 80 reached four.
+- **Pair mode** for near misses: every single mutation is measured (it need not help), then for the best
+  few first steps every second mutation on top, capped per function by count and by time; the pair is
+  accepted under the same rule. It costs the square of the single pass, so restrict it to the short
+  residues.
+- **State file and ledger.** After each function write its result (same, closer with the steps taken,
+  identical, no source, no build) to a state file; a restart skips what is done. A second flag ignores the
+  done set, for a run with new rules. Append every trial to a log (target, rule, site, before, after,
+  matched functions lost): the per-rule yield below comes from it, and it is the record of what was tried.
+- **Dry run before the first unattended one.** Print a random sample of each rule's rewrites as diffs and
+  read them. Do not skip it: the guards are textual, and a sample shows what they let through.
+
+## Safety when nobody is watching
+
+The tool overwrites reconstruction sources for hours. Each property below answers a way such a run leaves the
+tree wrong.
+
+- **Journal before write.** Before the first trial write to a file, store its current good text in a journal
+  entry. Accepting a mutation rewrites the file and drops the entry; the next trial journals the new base.
+- **Atomic writes** for sources, journal and state: write a temporary beside the target, flush, sync,
+  rename. A kill in mid-write then leaves either the old or the new file.
+- **Restore on signal and at the next start.** Interrupt, terminate and hang-up raise a stop that unwinds
+  to a handler restoring every journalled file and deleting its object; signals are ignored while it runs.
+  A hard kill leaves the journal on disk, so the FIRST action of every start is the same restore. Offer a
+  restore-only mode.
+- **Single-instance lock** (a non-blocking exclusive lock on a file in the ledger directory). Two instances
+  would journal each other's trial text as the good base.
+- **One compiler at a time**, in its own process group with a timeout, the group killed on timeout or
+  stop. Objects go to the shared build directory under fixed names, so parallel trials of one file race;
+  an orphaned compiler writes an object after the restore.
+- **Leave the build as the sources say.** After restoring, rebuild every object the run deleted or built
+  from a trial, so the next screen does not read a trial's object.
+- **Resource guard before every function**: stop cleanly when free space or free inodes fall under a
+  threshold on the build directory or the temporary directory. A filesystem that reports ZERO total inodes
+  does not count them: treat that as 'not limited', not as 'none free' (a guard without this case stops
+  at once on such a filesystem).
+- **Never write where the run can exhaust a shared resource.** A measuring script that left one temporary
+  file per call in the system temporary directory used up that filesystem's inodes in the course of the
+  runs; compiles then failed and 31 baselines read as 'no build'. Give the run its own
+  temporary directory under the ledger (set `TMP`/`TMPDIR` for the children too), remove each file in a
+  `finally`, and have the guard watch that directory.
+- **Stop on repeated baseline failures** (three unchanged baselines in a row that do not build): that is
+  an environment fault, not thirty unbuildable functions. Do not record such targets as done.
+- **A time limit** checked between trials, ending through the same stop path.
+
+## The rules, with the condition that keeps the value
+
+Every rule keeps the value of every expression and the order and count of every side effect, for every
+input. The guards are textual, so each rule states what it refuses. Skip a function that mentions
+`volatile` (reads are effects) and any site whose operator the file overloads (collect the `operator`
+declarations the file and its headers see: a mirrored `<` on a class calls another function). "Pure" below
+means no call, assignment, `++`/`--`, `new`/`delete` or comma; "cannot fault" adds no dereference, index or
+division.
+
+| rule | rewrite | holds when | yield |
+|---|---|---|---|
+| mirror a comparison | `a < b` to `b > a`, `a == b` to `b == a` | both operands pure, builtin types. Exact for floats too | the most productive: 45 of the 69 steps kept in the first two runs |
+| negate a comparison | `c ? x : y` to `!c ? y : x`, `a < b ? x : y` to `a >= b ? y : x` | `==`/`!=` and `!` for every scalar; an ORDERED comparison only between integers or pointers. A float `!(a < b)` is true for NaN where `a >= b` is not: mirror floats, never negate them | the `?:` condition forms together (negated, mirrored, `!` dropped): 15 kept steps |
+| swap `&&` / `\|\|` operands | `a && b` to `b && a` | BOTH pure and the moved one cannot fault: the right operand used to be guarded by the left, and now runs first | second most productive: 18 kept steps, among them several of the largest single gains |
+| commutative operand swap | `a + b` to `b + a` for `+ * & \| ^ == !=` | both pure, builtin types; exchange the two children of ONE node only. Never regroup: `(a + b) + c` is not `a + (b + c)` in floating point | little: 4 kept of about 4,000 trials (the written order of a commutative pair is mostly inert, `byte-matching.md`, 'x87 operand order') |
+| chain through a flag | `if (A \|\| B) S` to `int f = A \|\| B; if (f) S`; the same for `&&`, for `!(A && B)` with `if (!f)`, and for a loop test (`for (;;) { int f = C; if (!f) break; ...`) | the condition is already 0/1 (a comparison, `!`, `&&`, `\|\|`) or an integer. A float or 64-bit condition stored in an `int` is truncated (0.5 becomes false) | pays where a chain's arm or a loop's rotation is the residue |
+| split and merge tests | `if (A \|\| B) S` to `if (A) S else if (B) S`; consecutive `if (A) return; if (B) return;` to one `\|\|` and back | S is one simple statement (it is duplicated); the test order is kept | few |
+| `?:` against `if`/`else` | `r = c ? x : y;` both ways | same target, arms without effects on `c` | few |
+| loop forms | `for (i; c; n) {..}` to `{ i; while (c) {.. n;} }`; `while (C) {..}` to `if (C) do {..} while (C);`; the test as a first-statement `break` | no `continue` in the body (it would skip the moved increment or the bottom test); braces around a moved declaring initialiser keep its scope; C is evaluated the same number of times | some (loop rotation and exit duplication, `byte-matching.md`, 'Loop forms') |
+| adjacent assignments swapped | `x = e1; y = e2;` exchanged | plain locals whose address is never taken, both expressions pure, neither reads the other's target | rare, large when it hits (register roles) |
+| adjacent declarations swapped; a declaration lifted to the function top | | uninitialised or constant-initialised scalars. A lifted declaration can HIDE an outer name or collide with a later block's: require the name to be declared once in the function and not mentioned above | 3 kept; lifting none |
+| declaration split and merge | `T x = e;` to `T x; x = e;` and back | scalar `T`, not `const`/`static`, single declarator, no `goto` across | none in about 3,700 trials |
+| single-use local spelled out | `T x = e; ... use(x)` to `use((T)(e))` | `e` pure, exactly one use, and nothing between writes an operand of `e`, calls, or (if `e` reads memory) stores at all; the cast keeps the conversion to `T` | 2 kept |
+| result through a new local | `x = e;` to `T n = e; x = n;` | `T` is the declared type of `x` | none |
+| `x = x op y` against `x op= y`; `i++;` against `++i;` as statements | | builtin local `x`; for `x = y op x` a commutative `op` and pure `y` | none |
+
+A rule that needs a type (integer against float, the declared type of a local) reads it from the function's
+own declarations and REFUSES when it cannot find it. Refusing is the default everywhere: an expression with
+a cast in front of a unary operator, a string, a template cast or an unbalanced group is not parsed and not
+rewritten.
+
+## What it found `[vc8]`
+
+No byte match from any run. Over about 320 targets:
+
+| run | closer | diff lines removed |
+|---|---|---|
+| condition-layout rules applied by a hand-driven sweep (the precursor) | 25 | |
+| the tool, first rule set (mirror, loop forms, flags, declarations, adjacent swaps), two sessions | 31, then 13 | 1,156 |
+| extended rules (operand swaps, `?:` forms, declaration split, single-use locals), time-limited trial | 14 | 221 |
+| all rules, full pass | 22 | 423 |
+| pair mode over the 110 targets under 40 diff lines (about 11,000 pairs) | 0 | 0 |
+
+The gains are concentrated: the eight largest of the 80 improvements carry 1,021 of the tool's 1,800
+lines (309 -> 186 by one mirrored loop test, 770 -> 640 by one `&&` swap, 74 -> 28 by two adjacent
+assignments exchanged, 641 -> 296 by a guarded `do`, a flag and a declaration swap); the median improvement
+is 8 lines. Of the targets under 40 diff lines two moved in any run (28 -> 14 -> 6 and 24 -> 23), none to
+zero.
+
+## Limits
+
+- **A diff reduction found by search is not evidence of the original source's shape.** The tool minimises a
+  line count. One port went 74 -> 6 through three accepted steps, and the result evaluates its bounds
+  tests in an order the image does not (the swapped `&&` gave the image's registers and layout with the
+  wrong test first); the form that DID give the image's test order was found by hand afterwards
+  (`byte-matching.md`, 'Exits, tests and loop variables', nested `if`). Record such results as closer
+  ports, never as recovered source, and expect to undo them when the real structure is found (section 1
+  there).
+- **Near misses do not yield to it.** The residues of a few lines are register roles, frame cells and x87
+  schedules; no single or paired statement-level rewrite of this catalogue touched them. Spend the search on
+  the middle of the list and hand work on the short end.
+- **A converged greedy search is not worth re-running without new rules.** After the full pass, pair mode
+  over the near ones found nothing, and neither did its first stage, every single mutation measured again
+  on those 110 targets. Of the full pass's 31 kept steps 20 came from the rules added for it. Add a rule,
+  then run.
+- **Clean the generated names.** Flags and wrapped results get placeholder names. Rename them afterwards
+  from their condition, with a script that keeps a rename only where the object's code sections and
+  relocations stay byte-identical and the identical set is unchanged, and that picks a name not visible in
+  the scope (a rename can capture an outer variable).
+- **Run the behaviour suite on the result.** The guards are regular expressions over text, not a type
+  checker: purity, 'cannot fault', the type of a condition and overload detection are heuristics. Read
+  every accepted step (rule 11 of `byte-matching.md`) and run the replay suite from a clean build before the
+  batch is pushed (`verifying-a-port.md`).
+- **It does not replace the hand methods.** The image scans, the from-the-listing rewrite and the typed
+  views found matches in the same population; this found none. It is cheap machine time that lowers the
+  figures of ports nobody is working on, and its log tells which constructs a compiler's layout responds to.
