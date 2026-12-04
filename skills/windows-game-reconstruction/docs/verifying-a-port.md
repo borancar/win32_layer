@@ -133,3 +133,60 @@ The source rules are in `byte-matching.md`, section 13, 'Matches that break the 
   build whatever flag is passed. A control at the unchanged HEAD that fails the same way as the working
   tree points at the mode or the base, not at the change under test.
 - **Keep the binary of every revision the suite has run**, by revision. They make step 1 possible.
+
+## Checking a batch of matching rewrites
+
+A matching rewrite changes source that the second (host-compiler) build also compiles, and it can add
+undefined or simply wrong behaviour there that nothing reports: the match measures the original compiler's
+bytes, the second build only has to compile, and the replay suite passes whenever no scenario reaches the
+changed path or the wrong value happens not to show in a frame. Three checks per batch, each seeing what the
+others cannot. Run them before the batch is pushed or used as a reference.
+
+**(a) The match, from clean.** Do not take the batch's own figures. Remove the objects, rebuild, and for
+each function the batch claims compare its object bytes with the image, masking ONLY the relocated fields
+(four bytes at each relocation offset; every other byte equal, every relocation target checked by name).
+Then run the whole-image link (`translation-units.md`): a function identical in its object can still lose
+to another copy in the link, and the link is what checks the targets by address. A count that rose by the
+number of claimed functions with nothing lost is necessary, not sufficient.
+
+**(b) A sanitizer build over every replay scenario, compared between the previous and the new commit.**
+Build the second build with the undefined-behaviour sanitizer in its recoverable mode (a small runtime that
+prints each site once and continues, so the frames can still be compared), run all scenarios for both
+commits, and compare the SETS of reported sites. A project that matches an old binary has hundreds of
+sites that are benign by construction (misaligned objects at the image's addresses, shifts and overflows
+the image performs too), so the useful output is the difference, not the list.
+
+- **Key a site by (kind, file, the TEXT of the source line), not by line number.** A whitelist of
+  `kind file:line:column` goes stale with every edit above a site and wholesale when functions are regrouped
+  into other files: every old entry then reads as fixed and every site as new. Resolve each reported
+  location to its line's text (whitespace normalised) in the tree of the commit that produced it, and
+  compare those keys. A moved function then changes only the file part, which is easy to read off; an
+  edited line shows as one site gone and one new, which is the line to look at.
+- A site that is new in the new commit is examined before the batch goes in; a site that vanished is worth a
+  glance too (a path no longer reached is a behaviour change).
+
+**(c) A reviewer with a fresh context.** The sanitizer sees only code a scenario executes, and it has no
+check for reading an uninitialised or stale value. Give a reviewer that did not write the batch the diff and
+the disassembly, not the author's notes, and ask per changed function: what does each path now compute
+that it did not before; is every local read on every path assigned for the second build, and to the value
+the image has there; was an assignment, a default or an `else` removed, and where does the image get that
+value. The first review of this kind found two real defects (one in the batch, one in a match of the batch
+before), both of that kind, and in neither does the second build read an indeterminate value (the value is
+defined, and wrong), so no sanitizer check is aimed at them:
+
+| rewrite | what the image does | what the second build did |
+|---|---|---|
+| a local set only inside a loop left unset, zeroed for the second build by the unset-slot macro | the local shares its cell with another local; with a count that skips the loop the image divides by that other local | divided by zero |
+| an `else` that assigned the function's argument to two locals removed (the image has no code for it), both zeroed by the macro | the two slots hold the argument on that path | used zero for both where the port had used the argument |
+
+The rule they give is in `byte-matching.md`, section 13, 'A slot the image reads unset': before zeroing an
+apparently unset slot for the second build, find in the disassembly whether it holds an earlier value on
+that path, and keep two macros, one for a truly unset slot (zero) and one that assigns the value the slot
+holds. Have the reviewer list every use of the zero macro the batch adds and state for each which of the two
+it is.
+
+- **Fix forward in the second build only.** Both fixes changed what the macro expands to for the second
+  compiler; the original compiler's code, and the match count, did not move. Check that it did not.
+- **Counting.** When a commit hook regenerates the status table, do not also regenerate it by hand before
+  committing: the batch was counted twice that way and the table had to be corrected in the next commit.
+  One writer per derived file.

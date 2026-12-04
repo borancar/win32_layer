@@ -144,6 +144,8 @@ Create at the start: `CLAUDE.md` (from `templates/CLAUDE.md`, fill `<...>`),
   update that line in place every time, never as a log entry. Where the script
   excludes an address range as library code, check that no game function lies
   in it: a match there moves the per-address count and not the status line.
+  If a commit hook regenerates the status table, never regenerate it by hand
+  as well: the batch is counted twice.
 - Keep `STATUS.md` near 100 lines: goal, numbers, rules in force, how to work,
   known defects, next steps. Replace stale numbers, delete what is done, move
   findings to `docs/`. Prune it when it passes 150 lines, after every
@@ -215,7 +217,11 @@ instruction pattern. The register notes are `docs/vc6-regalloc.md` and
    or declaring a function unmatchable.
    A byte match is not a behaviour check: run the replay suite from a clean
    build before pushing a batch (`docs/verifying-a-port.md`, 'When the replay
-   suite starts failing').
+   suite starts failing'). A matching rewrite can also break the second build
+   where no replay looks: per batch, re-measure the claimed functions from a
+   clean build, compare the sanitizer's sites with the previous commit's, and
+   have a fresh reviewer read the diff against the disassembly (same file,
+   'Checking a batch of matching rewrites').
 8. **Record every matching idea in `docs/byte-matching.md`, not here:** the
    compiler tag (`[vc6]`, `[vc8]`, `[vc8 rtm]`), the function, the figures
    before and after, and its status. Search the log for a later revert first.
