@@ -190,3 +190,22 @@ it is.
 - **Counting.** When a commit hook regenerates the status table, do not also regenerate it by hand before
   committing: the batch was counted twice that way and the table had to be corrected in the next commit.
   One writer per derived file.
+- **A slot whose residue is the same on every run may be filled, for the second build only, with that
+  fixed non-zero value.** One matched function passes a text buffer to a callee before anything is written
+  to it; in the image the first bytes found there are, by the record, those of a constant address left by
+  earlier code, the same on every run, and the port had passed them as a string literal (which kept it from matching).
+  The match leaves the buffer unset for the original compiler and, through the second macro, writes those
+  bytes and a terminator for the second compiler: its behaviour is the old port's. This is acceptable only
+  when the residue is a constant (a link-time address, an immediate), never a run-time value such as a heap
+  pointer, a handle or a stack address. The reviewer checks which earlier store leaves it and that no path
+  reaches the read with other contents. A slot nothing wrote keeps the zero macro (four loop extremes read
+  unset when the count is zero were zeroed that way in the same batch).
+- **A redundant store-back kept as a compiler lever** (`f->x = x;` right after `x = f->x`, which the
+  original compiler deletes and which only changes how it optimises the loop; `byte-matching.md`,
+  section 13, 'Loops: what keeps a variable in memory') is real code for the second compiler, which may
+  keep or drop it. The reviewer checks that the pointer is valid on every path that reaches it, that
+  nothing writes the field between the read and the store, and that the object is ordinary memory: then
+  it is a defined self-assignment with no effect. Its comment in the source states the constraint only
+  (that it emits nothing and what it keeps the compiler from doing), not how it was found. If the same
+  rewrite reads a member once into a local where the port read it each pass, check that nothing in the
+  loop changes that member.
