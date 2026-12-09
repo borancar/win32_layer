@@ -56,6 +56,14 @@ This header is the part to read every time. Do not read the file whole.
 14. Before giving the second build a zero for a slot the image reads without
     setting, find in the disassembly what that slot holds on the path. A match
     is not evidence that the slot is unset.
+15. A port stuck on a register allocation is most often missing source
+    structure, not fighting the allocator. Before calling a residue a wall,
+    look for what the port left out (section 13, 'Missing structure behind a
+    register residue'): a real class or a global object the port treats as
+    loose globals, a matched member the image inlines, an inline getter where
+    the port reads a raw field, a statement the image writes in both arms, one
+    iterator per loop, a rounding through a named local. In the rounds that
+    found this, the ports it closed were 40 to 200 lines off, not 2 to 8.
 
 **Where to look**
 
@@ -65,6 +73,7 @@ This header is the part to read every time. Do not read the file whole.
 | load or store order, a local, the frame size differ | 4 |
 | field width, signedness, struct copies, parameters differ | 5 |
 | calls, inlining, EH frames, constructors, destructors differ | 6 |
+| registers only, and every respelling fails | rule 15 first (missing structure), then 7 and `vc8-regalloc.md` |
 | registers only | 7, then `vc6-regalloc.md` or `vc8-regalloc.md` |
 | unsure of the calling convention or what a prologue means | 8, and 13 for VC8 |
 | about to add a `volatile`, a dead read or naked asm | 9 |
@@ -9333,6 +9342,20 @@ Eleven rounds on four parallel tracks over parked ports. Seven matches (33 -> 0 
 - **Values the image keeps in memory with a register cache inside their statement** (four extremes of a loop with `this` in `ecx` and the count re-read each pass, on the sibling whose loop IS optimised): helpers taking `int *` with the sum passed by value give the memory behaviour and compute the sum once; one more spilled pointer gives the image's loop registers with a wrong hoisted load. The wall is the count of spilled candidates. **open.**
 - **A member call the image makes without loading `this`** (`ecx` still holds it because the previous callee does not write it) is not reproducible in defined C++: an uninitialised object pointer makes the compiler load a frame slot. Kept as a normal call and reported with the other defects of the original found this way (an 8-byte buffer that a formatted number can overrun, a store at `arr[n - 1]` of a null array when n is 0): reported, not reproduced; where the safe port costs frame bytes (a 16-byte buffer for the 8-byte one), the owner decides ('Bugs the matching finds').
 - **Raw against normalised counts.** Two rewrites that brought the instruction count and the normalised diff close to the image (80 against 103; 161 against 199) raised the raw line count and were not kept in the tree; keep such a form outside the tree for whoever finds the register lever. A real signature or a real inline can cost raw lines while a port is far from the image ('The real signature costs raw lines' above).
+
+### Missing structure behind a register residue (a port 40 to 200 lines off, no allocator wall) `[vc8]`
+
+**Held on two matches, both parked ports that earlier rounds had left as register walls.** The residue looked like a register or slot choice; every lever that closed it was a piece of source structure the port did not have. Read the image for these before any further respelling, in this order:
+
+- **A known global object behind loose globals.** Two globals at a fixed distance from a third, one used as a count and one as a table, are members of that object, and a hand-written "take an entry" block next to them is a matched member inlined on it. Its register roles (the count in one register, the entry in another as the callee's `this`) come with it. Find the member by the same block in a matched function (the reverse scan).
+- **An inline getter where the port reads a field.** A value loaded always into the same register while its neighbours rotate; or a ternary whose null arm is not threaded into the next test (`test r; je; mov x,[r+N]; jmp; xor x,x; test x; je`): the getter sits inside the ternary (`a->link ? a->link->Body() : 0`). A raw field, a helper holding the ternary and an if/else all thread the jump. Matched siblings spell it this way.
+- **One iterator object per `for` loop.** A frame cell shared by three loops is the tell.
+- **A statement written in both arms.** Instructions between a `cmp` and its `jcc` that do not feed the flags are the common head of both arms, hoisted; write the statement in both arms (and in both arms of a following branch when equal stores are tail-merged).
+- **A count that is the parameter itself.** A count loaded into a register at several places and returned from memory on the outer path: use the parameter (`slots[from++]`, `return from;`), not a local copy per arm.
+- **Statement-by-statement rounding.** Rounding temporaries all in one slot with the variable are updates of one variable (`x = a - b; x = norm(x); x = x + k; x = norm(x);`), not a nested call; an int rounded to float before a call goes through a named `double` local.
+- **A `for (i = 0; i < k; i++)` where the port counts down**, when the count stays in memory for a later conversion.
+
+**How to use it:** when a port is stuck, list the image's blocks that the port does not reproduce and ask which known class, matched sibling or global object holds the same block, before trying declaration orders or searches. Of four ports opened this way, two matched and two dropped by half; the others had been closed to the allocator for several rounds.
 
 ## 14. Running external agents (headless)
 
