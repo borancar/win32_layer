@@ -43,7 +43,8 @@ section 1).
 - `[vc8]` `#include <string.h>` under /O2 makes `strcpy`/`strlen` intrinsics: they expand to the
   `sub esi,src; mov dl,[eax]; mov [esi+eax],dl; add eax,1; test dl,dl; jnz` loop and the `lea
   edi,[eax+1]; ...; sub eax,edi` length loop. Do not hand-write those loops, and do not treat them
-  as a pointer-difference mystery.
+  as a pointer-difference mystery. The inlined `strcpy` loop is entered by a `jmp` over an
+  alignment `lea ecx,[ecx]`; a hand-written copy has neither.
 - `[vc8]` `delete[]` of a `char *` compiles to scalar `operator delete`; call the CRT free (a
   separate address) through an extern when the original calls it.
 - `[vc8]` COM-style `Release()` shows as `mov ecx,[p]; mov edx,[ecx+8]; push p; call edx`: declare
@@ -300,3 +301,10 @@ Reading it against a port: count the image's uses by kind (rows 1-5), check whic
 - **Which of two converted values takes the first callee-saved register**: assignments to the members of one record give the first member the first register, two `int` locals the reverse, a two-argument constructor evaluates the second first. **partial** *(port)*.
 - **The register pair of a virtual call (`mov edx,[obj]; mov eax,[edx+N]; call eax` against `eax`/`edx`) alternates with what was emitted before it**, not with the spelling of the call: numbering residue *(micro)*.
 - **Open this batch**: a width the image reads from its copied record at the top of every row while a zero holds `ebx` (ours gives `ebx` to the width; `volatile` on it gives the image, with extra loads: a candidate for the un-optimised-loop test, not run); a view pointer reloaded from its home at every use while the list pointer keeps the register; which callee-saved register a second loop counter takes; an import's handle argument loaded behind the other arguments (register pressure across the function in the micro, no spelling); `this` and a block pointer exchanged between two callee-saved registers whatever the parameter's type; two pointers exchanged between `esi` and `edi` that flip non-monotonically as uses of one are removed (not a simple weight threshold). **no lever found.**
+
+## A zero register the image lacks (seven rounds on three tracks)
+
+`[vc8]` The accessor, guard and frame items of the same rounds are in `byte-matching.md`, section 13, last subsection.
+
+- **A function-wide zero register in ours (`xor r,r` at the head, `cmp x,r` and `push r` everywhere) that the image does not have sits on the threshold**: removing ANY one integer zero use (a `= 0` store, a `push 0`, a null test) removed it on one port, and the register went to the value the image holds there (a pointer on one port, a strength-reduced index on another). So the image's source has one integer zero use fewer, or one more competitor for the register. Tell: `test r,r` and `cmp [m],0` immediates in the image where ours compares against the register. Loop forms, `int` against `unsigned` counters, block scopes and ternaries were inert on the second port. **held** as a diagnostic *(two ports)*; **open** as a source.
+- **The registers of a table and an index set by an inlined setter follow whether the table is the setter's PARAMETER**: read back from the member the setter has just stored, the two sit in exchanged scratch registers from the head on; passed in, with the caller's table in a named local, they take the image's (`byte-matching.md`, 'A setter inlined around the accessor'). **held** *(match)*.
