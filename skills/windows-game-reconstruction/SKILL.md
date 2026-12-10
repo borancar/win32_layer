@@ -197,7 +197,8 @@ instruction pattern. The register notes are `docs/vc6-regalloc.md` and
    against the asm, not the C.
 3. **Transcribe** into `reconstruct/src/`, compile with the original flags,
    and compare the function's bytes with the image, relocation targets checked
-   by name.
+   by name. A normalised listing diff of zero is not a match: it hides jump
+   targets and string literals, so read the strict comparison's whole output.
 4. **On a mismatch, re-read the asm, then look the difference up in
    `docs/byte-matching.md`** (its symptom index, or grep the instruction
    pattern) before changing the C. Read the entries tagged for your compiler
