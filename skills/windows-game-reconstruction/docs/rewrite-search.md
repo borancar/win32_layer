@@ -128,6 +128,28 @@ assignments exchanged, 641 -> 296 by a guarded `do`, a flag and a declaration sw
 is 8 lines. Of the targets under 40 diff lines two moved in any run (28 -> 14 -> 6 and 24 -> 23), none to
 zero.
 
+## Statement exchange and move sweeps `[vc8]`
+
+Two cheap sweeps outside the guarded search, run by hand over the parked ports after the search had converged.
+Their hits are LEADS: the tools prove nothing about independence.
+
+- **Exchange every pair of adjacent one-statement lines of equal indentation** (no keyword lines), not only
+  assignments to plain locals: declarations with initialisers, member stores and `char m = 'R';` are
+  candidates the search's 'adjacent assignments swapped' rule never generated. About 2,500 compiles over 150
+  ports in minutes; a greedy variant applies the best exchange and repeats.
+- **Move one statement two to four places inside a run of simple lines** (what adjacent exchanges cannot
+  reach): about 6,300 compiles over 108 ports.
+- **Check every hit by hand, against the image first.** Of some twenty hits four were kept. Rejected: a store
+  moved in front of the `new` that sets the pointer it writes through; a store exchanged with a call that
+  reads it; and every hit where the image's own load or store order shows the other statement order (the
+  figure fell, the image says no). An exchange of a call with a store is not independent until the callee
+  has been read.
+- **What a hit means.** Two independent adjacent statements in the other order change which variable is
+  live across a small temporary, and so which register the temporary takes: one exchange removed two
+  constants held function-wide (`vc8-regalloc.md`, 'Constants held function-wide are a scratch register
+  taken by a temporary': a match, 73 -> 0); a second closed the last four lines of a port whose frame cells
+  had been fixed by another lever (each alone left a residue: the two were independent and both needed).
+
 ## Limits
 
 - **A diff reduction found by search is not evidence of the original source's shape.** The tool minimises a
