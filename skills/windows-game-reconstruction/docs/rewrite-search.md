@@ -150,6 +150,28 @@ Their hits are LEADS: the tools prove nothing about independence.
   taken by a temporary': a match, 73 -> 0); a second closed the last four lines of a port whose frame cells
   had been fixed by another lever (each alone left a residue: the two were independent and both needed).
 
+## Template sweeps over structure `[vc8]`
+
+A third kind, run by hand on ONE parked port: a template of the function with a few named holes, each with
+its alternative texts, compiled over the full product or at random (10 to 20 compiles a second for a small
+object). The alternatives are structures read from the image, not expression spellings.
+
+- **Pays when the holes are structures.** Builders of a pair against clamp forms against cell sizes, a box
+  as four stores against one assignment, the member order of an inline copy constructor (24 orders, exactly
+  one right). The last is worth a routine sweep wherever a loop pointer's bias is the only residue
+  (`byte-matching.md`, 'The bias of a stepped pointer').
+- **Does not pay on a register residue whose structure is missing.** 2,500 combinations on one port, 625 on
+  a second and about 700 forms on a third never moved the value in question; the figures sat on two or three
+  plateaus. A few plateaus over hundreds of forms say the deciding structure is not among the holes: stop
+  and read the listing again.
+- **Alternatives that need each other.** Several closings had a lever that was worse alone (6 -> 42, then 0;
+  193 -> 222, then 40). Sweep the product of the promising holes, not each hole against the base.
+- **Anchors must be unique in the file.** A first-match text replacement silently edits an EARLIER function
+  that contains the same line, and the variant then measures the untouched target as 'inert'. Refuse a
+  variant whose anchor occurs more than once.
+- **An identity-inline sweep** (every member read wrapped in an inline getter, up to three at once) over 33
+  more small ports lowered nothing: like the greedy search it is spent once it has been through the list.
+
 ## Limits
 
 - **A diff reduction found by search is not evidence of the original source's shape.** The tool minimises a
