@@ -194,6 +194,21 @@ object). The alternatives are structures read from the image, not expression spe
   76 orders of products and sums on one port gave 45 codes, none better.
 - **Every combination of marks must be a correct program.** A climber took an option that left a variable unset, because
   that scored better. Check each alternative for definite assignment and for the same value before the run, not after it.
+- **Combine the climbers, then READ the result.** One climber that mixes the moves (locals put back into their uses,
+  exchanges, dead reads, late-folded selects) rarely ends in source; its best text says what the function reacts to. The
+  matches came from the reading: one text said that a held constant lacked a use and that one store had to stay in front of
+  a load, which became a tail written in both arms and a store through a select (38 -> 2 -> 0); another needed
+  eight edits none of which could be dropped, which said that only the NUMBER of declarations mattered; a split that
+  lowered the figure to 1 said that there was one variable too many. One text that already matched had been lying in a
+  ledger marked 'unread': read every low figure before starting another sweep.
+- **Start the climber from the structurally right text.** On one port the same climber stopped at 121 from the tree's text
+  and went 98 -> 64 -> 62 -> 8 from a text whose instructions had first been read off the listing slot-blind, and
+  to 0 after that.
+- **Put classes among the marks, not only expressions.** The marks that closed ports in the latest rounds: the body as a
+  member or a free function, a setter taking a point, how each argument is spelled at each call, a local or the
+  expression at each use. A random descent over such marks closed in 15 seconds and in 52 to 60 texts what thousands of
+  spellings of the formula had not. Afterwards minimise inside the set of zero texts with a cost for length and devices, so
+  that the plainest text is kept.
 - **Null-test selects belong among the climb's moves** (`vc8-regalloc.md`, 'A null test of a pointer already
   dereferenced'), with the instruction count checked: where nothing dominates the test it is emitted.
 
@@ -238,6 +253,10 @@ object). The alternatives are structures read from the image, not expression spe
   | the same with dead reads and rewrites, one climb | part of 77 | 0 beyond the two that suggested it |
   | N empty loops at six places (the count of late temporaries) | 64 | 0 beyond the one that suggested it |
   | every pure test written twice | 90 | 0 (three lower figures, one with the count further off) |
+  | negated null selects (`!p ? 0 : x`) | 88 | 1 beyond the one that suggested it |
+  | a second variable at each use point; two variables merged | the parked list | 0 directly (one lower figure, read the other way round, led to a match) |
+  | each inline parameter by value, reference, copy or as `this`; local, alias or expression per use | the parked list | 0 |
+  | 0 to 46 unused declarations in front of the function | 87 | 0, one code each |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
   reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on
