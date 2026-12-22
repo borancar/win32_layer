@@ -150,6 +150,15 @@ Their hits are LEADS: the tools prove nothing about independence.
   taken by a temporary': a match, 73 -> 0); a second closed the last four lines of a port whose frame cells
   had been fixed by another lever (each alone left a residue: the two were independent and both needed).
 
+- **Copy the code behind an `if` into both of its arms, as a sweep** (cross-jumping merges the copies again, but the
+  reference and constant counts were taken before). Moves: the next statement; the rest of the block; a closing
+  `if (c) X` as an early exit in both arms; the statement behind a `switch` in front of every `break`; `if (A || B) X` as
+  two `if`s with X copied; depth 2 from the best few texts. 10 to 50 distinct codes a port, a few seconds each. Over 74 parked ports:
+  one matched outright (2 -> 0, the split `||`), one gave the first half of a match (11 -> 7), two more got lower figures that
+  were not kept; the inverse moves (merging copies) found nothing more. **Run it first on any port left with exchanged frame
+  cells or an exchanged register pair** (`byte-matching.md`, 'Two tied cells in the wrong order'). It rewrites control flow:
+  read every hit for declarations and exits.
+
 ## Template sweeps over structure `[vc8]`
 
 A third kind, run by hand on ONE parked port: a template of the function with a few named holes, each with
@@ -209,6 +218,10 @@ object). The alternatives are structures read from the image, not expression spe
   expression at each use. A random descent over such marks closed in 15 seconds and in 52 to 60 texts what thousands of
   spellings of the formula had not. Afterwards minimise inside the set of zero texts with a cost for length and devices, so
   that the plainest text is kept.
+- **Score by the cell PARTITION when the residue is the frame.** Raw lines are a bad gradient there (one site of a needed pair
+  gave 41 or 263 lines from 242). Score which variables share a cell, against the image's grouping, measure the effect of every
+  single alternative, and minimise the zero. It helps once the marks are objects (one or several points, a pair or two scalars,
+  a variable per case or per function); 9,900 texts on another port whose marks did not hold the answer stayed at 4 slot-blind lines.
 - **Null-test selects belong among the climb's moves** (`vc8-regalloc.md`, 'A null test of a pointer already
   dereferenced'), with the instruction count checked: where nothing dominates the test it is emitted.
 
@@ -227,7 +240,8 @@ object). The alternatives are structures read from the image, not expression spe
   by hand for every hit (`byte-matching.md`, 'Method: jump targets, literals and when to stop').
 - **Deduplicate a beam by the EMITTED CODE, not by the text.** Most spellings fold to a few codes; keyed on the
   object bytes, a beam over adjacent exchanges, tails put into both arms, brace blocks, inverted early returns,
-  identity inlines, casts and named loop bounds ran at 10 to 25 trials a second. It closed no port by itself.
+  identity inlines, casts and named loop bounds ran at 10 to 25 trials a second. It closed no port by itself. (The tail copies as a
+  sweep of their own, with more kinds of tail, closed one later: 'Statement exchange and move sweeps'.)
 - **Near misses do not yield to it.** The residues of a few lines are register roles, frame cells and x87
   schedules; no single or paired statement-level rewrite of this catalogue touched them. Spend the search on
   the middle of the list and hand work on the short end.
@@ -257,6 +271,9 @@ object). The alternatives are structures read from the image, not expression spe
   | a second variable at each use point; two variables merged | the parked list | 0 directly (one lower figure, read the other way round, led to a match) |
   | each inline parameter by value, reference, copy or as `this`; local, alias or expression per use | the parked list | 0 |
   | 0 to 46 unused declarations in front of the function | 87 | 0, one code each |
+  | 0 to 39 dead initialised locals at the top | about 95 | 0 (15 react to the count at all) |
+  | code copied into both arms of an `if`, depth 2 | 74 | 1, and the first half of another |
+  | one statement moved up to four places, then the address device on each local | 57 | 0 beyond the one that suggested it |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
   reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on
