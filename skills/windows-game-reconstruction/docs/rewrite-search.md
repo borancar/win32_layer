@@ -185,6 +185,17 @@ object). The alternatives are structures read from the image, not expression spe
   whose halves are each worse.
 - **After a hit, minimise.** Remove each edit in turn: one 70 -> 0 result carried an operand swap and a named return that
   did nothing, one 19 -> 0 needed a single line.
+- **Climb over a template of the WHOLE function.** When a rewrite from the listing leaves several independent doubts, write
+  the function once with every doubt marked in place, `<<a||b>>` for one of several texts and `<<%a||b>>` for an order of
+  statements, and let a climber change one mark at a time (15 to 25 compiles a second). Two matches in one round, in
+  72 and 13 seconds: 258 -> 0 (unpacking and sum orders per `switch` case) and 10 -> 0 (39 marks, three of which mattered), and
+  237 -> 132 on a third port. The marks are readings of the listing (which conversion at which product, which accessor body,
+  which arm first), so it combines levers a sweep would try one at a time. It does not help when the residue is numbering:
+  76 orders of products and sums on one port gave 45 codes, none better.
+- **Every combination of marks must be a correct program.** A climber took an option that left a variable unset, because
+  that scored better. Check each alternative for definite assignment and for the same value before the run, not after it.
+- **Null-test selects belong among the climb's moves** (`vc8-regalloc.md`, 'A null test of a pointer already
+  dereferenced'), with the instruction count checked: where nothing dominates the test it is emitted.
 
 ## Limits
 
@@ -223,6 +234,10 @@ object). The alternatives are structures read from the image, not expression spe
   | blocks around declarations | 97, 24 of them cut by the time limit | 0 |
   | mixed climb with all the new forms | 19 | 0 |
   | dummy declarations in front of the function | 25 smallest | 0, one code each |
+  | selects on a pointer already in use, mixed with other moves | 43 | 1 (the function the next row's lever closes) |
+  | the same with dead reads and rewrites, one climb | part of 77 | 0 beyond the two that suggested it |
+  | N empty loops at six places (the count of late temporaries) | 64 | 0 beyond the one that suggested it |
+  | every pure test written twice | 90 | 0 (three lower figures, one with the count further off) |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
   reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on
@@ -233,6 +248,9 @@ object). The alternatives are structures read from the image, not expression spe
   while the masked one rose. Require the image's instruction count and an unchanged or lower masked figure, then read.
 - **Build candidates outside the source tree.** A killed search left its temporary source beside the real ones, where
   the next full build would have picked it up.
+- **Re-measure the baseline when a whole log is errors.** A changed shell environment made every compile of one sweep fail;
+  such a log says nothing about the forms. Do not suspend a sweep that holds the compiler lock either: every other tool
+  then waits.
 - **Clean the generated names.** Flags and wrapped results get placeholder names. Rename them afterwards
   from their condition, with a script that keeps a rename only where the object's code sections and
   relocations stay byte-identical and the identical set is unchanged, and that picks a name not visible in
