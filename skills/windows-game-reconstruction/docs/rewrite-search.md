@@ -171,6 +171,10 @@ object). The alternatives are structures read from the image, not expression spe
   variant whose anchor occurs more than once.
 - **An identity-inline sweep** (every member read wrapped in an inline getter, up to three at once) over 33
   more small ports lowered nothing: like the greedy search it is spent once it has been through the list.
+- **A named-local getter sweep** (every member read wrapped in `{ T n = o->n; return n; }`, greedy) is cheap and
+  rare: over about 90 parked ports it moved three. One of those was a loop bound that also gave the image's
+  instruction count (`vc8-regalloc.md`, 'Use counts, coalescing and where a flag is declared'); try that one place
+  by hand first, in every loop whose counter starts at 0.
 
 ## Limits
 
@@ -181,6 +185,13 @@ object). The alternatives are structures read from the image, not expression spe
   (`byte-matching.md`, 'Exits, tests and loop variables', nested `if`). Record such results as closer
   ports, never as recovered source, and expect to undo them when the real structure is found (section 1
   there).
+- **A lower figure can be a store moved to the wrong place.** Two gains of a later beam search (14 -> 10,
+  19 -> 17) had carried a store across the point where the image has it, and were rejected. The acceptance rule
+  sees only the count, so add a check of the order of stores against calls and compares, or make that comparison
+  by hand for every hit (`byte-matching.md`, 'Method: jump targets, literals and when to stop').
+- **Deduplicate a beam by the EMITTED CODE, not by the text.** Most spellings fold to a few codes; keyed on the
+  object bytes, a beam over adjacent exchanges, tails put into both arms, brace blocks, inverted early returns,
+  identity inlines, casts and named loop bounds ran at 10 to 25 trials a second. It closed no port by itself.
 - **Near misses do not yield to it.** The residues of a few lines are register roles, frame cells and x87
   schedules; no single or paired statement-level rewrite of this catalogue touched them. Spend the search on
   the middle of the list and hand work on the short end.
