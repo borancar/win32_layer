@@ -175,6 +175,16 @@ object). The alternatives are structures read from the image, not expression spe
   rare: over about 90 parked ports it moved three. One of those was a loop bound that also gave the image's
   instruction count (`vc8-regalloc.md`, 'Use counts, coalescing and where a flag is declared'); try that one place
   by hand first, in every loop whose counter starts at 0.
+- **Climb over code-free dials and rewrites TOGETHER.** The moves that closed ports in the latest rounds were mixtures:
+  a wrapper on a read (`v ? v : 0`, an identity inline, an inline with a named local), a dead read, a repeated constant
+  store, a declaration split or moved into the block of its uses, an exchange of independent neighbours. One function
+  needed three dead reads and a moved declaration at once (397 trials); separate sweeps of each kind had stopped at 4
+  lines. The devices are listed in `byte-matching.md`, section 9; they are matching tools, not recovered source.
+- **Expand every distinct CODE, not only the best figures**, and start again from texts whose structure is right though
+  their count is higher (`byte-matching.md`, 'Pairs of changes'). A greedy climb from the tree's text cannot see a pair
+  whose halves are each worse.
+- **After a hit, minimise.** Remove each edit in turn: one 70 -> 0 result carried an operand swap and a named return that
+  did nothing, one 19 -> 0 needed a single line.
 
 ## Limits
 
@@ -199,6 +209,30 @@ object). The alternatives are structures read from the image, not expression spe
   over the near ones found nothing, and neither did its first stage, every single mutation measured again
   on those 110 targets. Of the full pass's 31 kept steps 20 came from the rules added for it. Add a rule,
   then run.
+- **Blind automatic edits are close to exhausted.** Yields of the latest sweeps over the parked list (about 90 to 110
+  ports, those earlier rounds could not close), 40 to 200 seconds a port:
+
+  | sweep | ports | matches |
+  |---|---|---|
+  | beam that expands every distinct code | 37 | 0 (one port 8 -> 4) |
+  | exit forms (result variable, `return`, `goto`) | 106 | 0 beyond the two that suggested it |
+  | inserted dead reads | 90 | 1 |
+  | repeated constant stores | the whole list | 0 beyond the one that suggested it |
+  | wrappers and rewrites from up to five structural starts each | 87 of 94 finished | 0 |
+  | address-taken dial on each local and parameter | all | 1 (one more 8 -> 2) |
+  | blocks around declarations | 97, 24 of them cut by the time limit | 0 |
+  | mixed climb with all the new forms | 19 | 0 |
+  | dummy declarations in front of the function | 25 smallest | 0, one code each |
+
+  A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
+  reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on
+  structure read from the image.
+- **What these searches got wrong**, each caught by reading the text: store moves and repeats that change behaviour
+  (five low figures on five ports were clues, not texts); a minimiser that dropped an identifier and left `(1 + 1)`
+  for `(p + 1)` with a LOWER figure; float selects that emit a compare and still scored better; a raw figure that fell
+  while the masked one rose. Require the image's instruction count and an unchanged or lower masked figure, then read.
+- **Build candidates outside the source tree.** A killed search left its temporary source beside the real ones, where
+  the next full build would have picked it up.
 - **Clean the generated names.** Flags and wrapped results get placeholder names. Rename them afterwards
   from their condition, with a script that keeps a rename only where the object's code sections and
   relocations stay byte-identical and the identical set is unchanged, and that picks a name not visible in
