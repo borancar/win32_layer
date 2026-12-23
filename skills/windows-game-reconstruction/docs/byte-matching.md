@@ -245,6 +245,12 @@ This header is the part to read every time. Do not read the file whole.
 | `cmp [param],imm` in one `switch` case although a register holds the parameter (VC8) | `vc8-regalloc.md`, 'Ranges, separate variables and lending' (the region of a parameter's register) |
 | a constant in a callee-saved register that ours writes as immediates, EH states two higher, a few instructions missing | 13, 'Missing structure behind a register residue' (a dead block) |
 | a load of a global and the load of a spilled field exchanged in front of a call (VC8) | `vc8-regalloc.md`, 'Allocation events, ranks and visible callees' (a deferred spill store) |
+
+| the dead-local dial at the top shows two or more band edges and no count gives every site (VC8) | 13, 'x87 operand order: the symbol key' (the dial has a position: sweep two positions) |
+| `cmp [p+N],imm; jcc; mov r,[p+N]`: a member tested in memory and read again, nothing in between (VC8) | 13, 'Named locals, inline bodies and evaluation order' (a getter that returns a small record by value) |
+| of two members of an address-taken local read twice, one stays in a register and the other is read from memory again (VC8) | same section (the read is shared only up to the next store in source order) |
+| an integer store on the other side of the next x87 instruction of a `fild` chain; x87 reloads at a join in an order that needs `fxch` (VC8) | `vc8-regalloc.md`, 'Whole-function levers found in ports' (the two-wide clock; reload order at a join, open) |
+| every dial gives one code, or a second code that leaves the residue where it is (VC8) | 12, 'Residues that no source dial moved' (stop) |
 | a matched function differs in a linked image; moving functions between source files | `translation-units.md` |
 | driving a headless external agent | 14 |
 
@@ -2361,6 +2367,8 @@ once the binary matches.
   | dead initialised local that READS a live member (`float q = v.x;`) | x87 operand order, the byte order of an inlined `memcmp` | section 13, 'x87 operand order: the symbol key' |
   | the same read through an empty by-value inline (`static inline void Seen(int v) { int s = v; }`) | the same, at places where the plain dead local is inert | same entry |
   | plain dead initialised locals at the top, by their count (`int w = 1;`, period 32) | x87 operand order | same entry, the chunks of 32 |
+
+  | plain dead initialised locals in front of TWO chosen statements (two counts and their sum modulo 8) | x87 operand order where one count at the top never fits | same entry, 'The dial has a position' |
   | a test written twice (`if (d > 0) if (d > 0) F();`) | `cmp r,<zero register>` in place of `test r,r` | `vc8-regalloc.md`, 'Allocation events' |
   | reference bound to a scalar (`double &w = t;`) | rounding stores, shared constants, a flag kept in memory | `vc8-regalloc.md`, 'Allocation events' |
   | pointer whose own address is taken, in an inline (`template <class T> static inline void Touch(T *v) { T **d = &v; }`) | the order of spill reloads; on one function, `lea ecx,[b+8]` for a copied point's address in place of `add b,8` | same section, 'Reload order'; section 13, 'Pairs of changes' |
@@ -2664,6 +2672,48 @@ mostly header-less, so the lever is what else is defined in the unit.
   sonidos[canal]; if (e) return e->VolumenSonido(); return 0.0f;`, identical);
   `eax` and other register arguments (static functions and `/GL`, section 13).
 
+- `[vc8]` **Residues that no source dial moved, and when to stop.** Six
+  rounds over about ten parked ports, 2 to 56 lines each, gave one match
+  (resting on dead locals) and two closer ports. What stayed, by class,
+  with what was ruled out:
+  - *An integer store on the other side of an x87 instruction* (2 lines).
+    The matched sibling has the image's form for the same statements, so
+    the text is right. Ruled out: about 230 spellings of the block, the
+    dead-local dial at every position, signedness, a real escape of the
+    local. The image needs the schedule one slot later, as if an
+    instruction existed when the schedule was made and not at emission.
+  - *The order of reloads at a join behind a call* (x87 values in an order
+    that needs `fxch`, or three integer reloads), three ports. Ruled out:
+    the positional dial (one code, or a second code elsewhere). A
+    standalone with three x87 values live over a conditional call did not
+    reproduce the case. Not searched by spelling.
+  - *One scratch register at one of two identical lookups* (4 lines): the
+    first reuses the dying base, the second takes the next scratch.
+    Ruled out: 30 forms of the lookup, signedness (ten forms), getters
+    returning one-member records, every use of the pointer that folds
+    before numbering (`vc8-regalloc.md`, last section).
+  - *A scratch rotation that reads as two coalesced definitions* (32 and
+    8 lines, two ports): the image numbers a call's arguments from the
+    right, ours numbers the first argument first. Ruled out: an inline
+    wrapper per call, also with every argument passed through.
+  - *An unreferenced 4-byte cell* in front of a leaf call: not a reference
+    parameter (a converted temporary gave no cell and moved a load).
+  - *A figure block of five live values* where ours frees a register one
+    load early: about 900 texts (store orders, constructors in all body
+    orders, operators, copies).
+  - *Not symbol-count residues* (one code for every count at every
+    position): five of the ports above.
+
+  **Stop rule.** A port is done for the cheap methods when (a) the top
+  dial and the positional dial give one code, or codes that leave the
+  site's signature alone, (b) the signedness of each sibling variable was
+  varied singly, (c) the unreferenced copies in front were read and the
+  text already has their shape, and (d) a matched sibling, if there is
+  one, shows the same statements. After that further spelling sweeps
+  repeated the same code by the hundred. Record the class and the list
+  of what was ruled out, and leave the port until a NEW mechanism turns
+  up on another function. The dials of these rounds each closed the
+  function they were read from and nothing else.
 - `[vc8 rtm]` **Parked on RTM and not retried on SP1:** a flag store scheduled
   after a call's argument pushes; `xor reg,reg` for a stored zero where ours
   uses an immediate; a loop's list and count registers swapped; a
@@ -6582,6 +6632,22 @@ mostly header-less, so the lever is what else is defined in the unit.
   There the inline text compiled to the same code as the hand-expanded
   one in every spelling; the residue was `this` ranked one or two
   references too high. *(two functions, one still parked)*
+
+  **How weak the evidence is.** Count the unreferenced symbols of the
+  whole image first (no call, no jump, no thunk, no data word). One
+  image had a quarter of its symbols unreferenced: it was linked without
+  dead-function removal, and every container template instance leaves a
+  count/element accessor pair in each translation unit. There
+  "unreferenced and in front" proves little. A copy counts only when its
+  body is a BLOCK of the port. And a trivial getter compiles to the same
+  code as the member read written directly (six ports rewritten through
+  the copies found for them: one code each, or worse). So the scan names
+  the source and its interface; it helps where the port's text has the
+  wrong SHAPE, never on an allocation residue. *(scan of twelve parked
+  ports: no match)* One side use: when the matched sibling of a port is
+  itself such a copy, its frame tells which half of the port an
+  unexplained cell belongs to (the sibling had the shared tail without
+  the cell, so the cell came with the other half).
 - `[vc8]` **`mov eax,1; mov edx,size; mul edx; seto cl; neg ecx; or
   ecx,eax` in front of `new[]` with a literal count** is `new T[k]`
   inside an inline whose `k` is a parameter; the literal at the use
@@ -9905,6 +9971,9 @@ Measured with an EH frame and a `/GS` buffer, so one long epilogue E and every `
 - **`mov r1,[p+N]; add p,N; mov p,[p+4]`** (an explicit `add` of a member offset in front of a `[p+4]` load) is a record reached by char-pointer arithmetic through a NAMED REFERENCE: `const Size &s = *(const Size *)((const char *)item + N);`, directly or as an inline getter returning that reference. A member path, a by-value getter, user copy constructors and `memcpy` all fold to `[p+N]`, `[p+N+4]`. **held** *(match, the last 4 lines)*. The same advanced pointer comes from ONE record assignment out of an inline reference getter (`*(Rec *)&dst = Place(this);`) where member-wise stores read `[eax+8]`, `[eax+0xc]`, `[eax+0x10]`. *(port)*
 - **An unnamed half is spilled where a named one stays in a register.** `int top = h / 2 - (h + 6) / 2 + y;` evaluates the second half first, stores it to a frame cell and reloads it for the `sub`, with the next statement's load scheduled between; `int m = (h + 6) / 2;` keeps it in a register. Tell: `mov [cell],eax ... mov eax,[cell]` around a `cdq; sub eax,edx` where ours has a register copy. **held** *(match, 58 -> 21)*.
 - **A cursor reached through an inline that returns a reference is read twice** (closes 'The unbound list test' above). `cmp [p],-1; je; ...; mov e,[p]` with no merge of the two reads: `T **&Cursor() { return p; }` used in the INCREMENT (`it.Cursor()++`) and at the element (`*it.Cursor()`), or a named `T **&rp = it.p` in the body; with the accessor at the element only, the read is shared again. The roles then came from the test's nested form (`if (*p != -1) { unsigned i = p - first; if (i < count) return 1; } return 0;`; the `&&` form moved the cursor to another register). Related: a member written twice (`list->Height() + list->Top()`, two inline getters of the form `rect ? rect->f : 0`) loads the inner pointer twice, where a local copy of `list` loads it once; this replaced a `volatile` reload in a matched sibling. **held** *(three matches)*.
+
+- **A member re-read with NO common subexpression: the getter returns a small record BY VALUE.** Symptom: `cmp [p+N],-1; je; mov r,[p+N]; mov [dst],r`: the member tested in memory and loaded again for the copy, with no call, store or volatile between the two reads. Source: `struct Id { int v; }; Id Profile() const { Id r; r.v = profile; return r; }` and `if (c->Profile().v != -1) u = c->Profile().v;`. The store into the first call's result object stands between the two reads when the common subexpressions are found, and is removed afterwards. The same code comes from a constructor on the record, a conversion operator, or an out-parameter getter called twice with one local (`void Profile(int *r) const { *r = profile; }`). Found by a micro with a real store in between (`if (c->profile != -1) { u = -1; u = c->profile; }` gives the reload plus the store). A plain getter, a named local and the member itself read once; a ternary self-assignment (`u = c->profile != -1 ? c->profile : u`) reads once and stores on both paths. **held** *(port, 16 -> 6: every line but four bytes that were patched in the image)*. Limits: it needs a second READ to act; a lone dead store into such a record does nothing, and it was inert round a value that is not re-read (two ports).
+- **A read of an ADDRESS-TAKEN local is shared only up to the next store in source order.** Symptom: a point `p` whose address was taken; the image loads `p.x` once and keeps it in a register for two uses, and reads `p.y` from memory a second time behind a store to another local record. So the second read of `p.x` stands in FRONT of that store in the source and the second read of `p.y` BEHIND it. Source, per axis: `r.w -= o.x; r.x = o.x; r.w += p.x;` then `r.h -= o.y; r.y = o.y; r.h += p.y;`, where the vector order (both subtractions, both stores, both additions) re-reads both or neither. Which re-read survives is thus a map of the statement order: write the stores of the block in a row and place each second read against them. A grid over the orders of the six statements had one hit in 760 texts. An expression (`n - o.x + p.x`) is reassociated (`sub; sub; add`); compound steps on the member are not. **held** *(port, 40 -> 33, the block exact)*. Related facts from the same port: loads through a POINTER are not pinned by dead stores to the local, they sink to their use; and a store to a local is moved past a later pointer load even when the local's address has escaped to a global or a call, while stores through a pointer keep their place (`vc8-regalloc.md`, the x87 chain).
 - **A local copy of a member that the image stops using half way.** The image caches the member in a callee-saved register for the first block only and re-reads it at each later use (tell: `mov r,[this+N]` reloads in the tail where ours uses a register that holds a constant in the image). Using the local to the end kept its register busy, moved an inlined callee's `this` to scratch, put two constants in the wrong registers and exchanged two blocks. **held** *(match, 155 -> 0 with three other items)*.
 - **Evaluation order read from the interleaving of pushes and stores.** A value loaded in front of a ternary's branch is a NAMED local in front of the statement (as an argument it is loaded behind the ternary); a record whose stores lie behind the first push while its ternary is in front of everything is a NAMED record declared in front; a small record at +2 of its cell with its stores between the pushes is a constructed TEMPORARY in the argument list. A function-local static pushed straight from memory is written at the call site; through an inline helper's by-value parameter it is loaded into a register first. An inline getter on a named receiver loads the field before the vtable; the raw field through a cast loads it between the pushes. **held** *(two matches)*.
 - **Smaller forms.**
@@ -9972,6 +10041,17 @@ Fifteen rounds on three parallel tracks over parked ports. 17 matches (among the
     4. Prefer the wide window: another structure matched at a single N, ten symbols short, and was not used.
 
     Counted there: named scalars, pointers, pairs of ints. Not counted: temporaries, and a named class object built by its constructor. 32 -> 0 in 748 instructions, no dead local left. **held** *(match)*. It is a dial for operand order only: on two other ports it did not move an integer load order (0..31) or a reload order of three x87 values (1..11).
+
+  - **The dial has a POSITION.** Symptom: the one dial at the top shows two or more band edges over N = 0..39 and no N gives every site; the plain text without any dead local is far off at the same sites. The sites are then decided by where TWO OR MORE symbols fall against the 32-symbol chunk edges, and one count cannot place both. Procedure:
+    1. Sweep two positions: N1 dead locals at the top, N2 in front of one statement further down (a 32 x 32 grid, 1,024 builds). The codes form diagonal bands (constant N1 + N2) cut by vertical ones; the hit is where two edges meet and can be ONE cell wide. Here: N1 + N2 = 29 with N1 = 11 or 12.
+    2. Find which symbols own the edges by moving the dead locals statement by statement. Here one edge belonged to a point local of an earlier loop and the other to the record local of the loop with the wrong sites, although the first is no operand of those sites: the key compares chunk membership, so any symbol declared between counts.
+    3. A third condition can sit on top: the TOTAL modulo 8, for the operand at offset zero (the class with period 8 above). There the dead locals in the caller and those inside a projection inline that takes its point by reference add up; the total had to be a multiple of 8.
+    4. Then replace dead locals by real ones, as in the entry above.
+
+    **held** *(match, 4 -> 0 in 356 instructions. The match RESTS ON 27 DEAD INITIALISED LOCALS, 25 in front of one statement and 2 behind another, marked as a device; five more of the 32 symbols came from natural named locals. Source for the 27 not found: the picture is of some thirty more named locals or by-value temporaries in the original function.)*
+  - **What counts as one symbol without changing the code**, so what may replace a dead local: a float named for a constructor argument (`float xa = a[0], ya = a[1]; P2 pa(xa, ya);` for `P2 pa(a[0], a[1]);`), a scalar named in front of the object built from it (`float h = ...; P3 v(p, h);`). Removing such a name is -1 with the same code. What changes the code and so is no dial: named copies of record ARGUMENTS, removing a named pointer, angle, count or loop variable that the code uses. *(the same match)*
+  - **Where the dial is inert.** Dead locals inside an inline (constructors, operators, conversions, the projection itself) do not move the caller's sites, except through the modulo-8 total above. A loop wrapped into an inline has its locals numbered as expansion symbols, and its sites then ignore every count. Blank lines, empty statements and one-line against many-line declarations are inert (an apparent effect was two tools editing one file, 'Method' at the end of this subsection group). And the dial is for x87 operand order only: an integer load order, a store placed against an x87 chain, a reload order at a join and a scratch rotation gave ONE code at every position and every N on seven ports.
+  - **A dial without position.** One function showed a second code where the caller's count was 7 modulo 8, the same in front of every one of 38 statements; a two-position grid depended on the sum modulo 8 only. That is the offset-zero class alone, and the second code was worse. Another function had positional bands that moved an early sum but never the residue. A dial that answers is therefore not yet a dial for the site in question: check that the SITE's signature moves, not that the figure does. *(two ports, no gain)*
   - An operand with NO offset (`*p`, a member at +0) is another class: it ranks below every `*(p + off)`, and two of them compare with period 8 in the symbol count (key not resolved). A global pointer's member is always loaded first; a member of a global object or of a stack local always second against a pointer parameter's member.
   - `+` follows the same key as `*`; `a - b` is not reordered.
   - Integer sums follow the key only through an INLINE RECORD OPERATOR: plain `int` sums are canonicalised (one code for every spelling and dial), `Pair s = p + d;` with an inline `operator+` is ordered by the key, the offset-zero member with period 8. Tell: an x/y pair of sums whose operand orders differ (`mov eax,[p+N]; ... add eax,[this+M]` for x, `this` first for y). Count the port's ARTIFICIAL locals first (a view pointer of `this`, a cast copy of a parameter, a named sub-expression): removing three of them was the needed `-3 = +5 mod 8` (match). Float sums the same way: `fld [t.x]; fadd [o+N]` for x but `fld [o+N+4]; fadd [t.y]` for y, where every scalar spelling loads the pointer operand first at both, is `t += *(const V2 *)(o + N / 4)` with a member `V2 &operator+=(const V2 &b) { x += b.x; y += b.y; return *this; }`: x becomes the offset-zero class against the local's +0 member (period 8), y at +4 always goes first. Counted on three sibling functions: every named local (constructor parameters included) and every initialised dead local is one step, `$T` and unnamed objects none, a FREE `operator+=` two more than the member; two siblings matched with natural locals, the third needed two marked dead locals. Not general: on a function with four plane products the count moved the sites but no count (0..7, five structures) and 6000 random operand-order samples gave the image. *(two matches, a third sibling consistent; one port against)*
@@ -10121,7 +10201,12 @@ Closes 'Two compares of one index against one count' and the `volatile` diagnost
 
 **Method**
 
-- **A dial scan names a symbol-key residue**: run each structural variant over 0..31 initialised dead locals and plot the figure. Bands with period 32 (8 for offset-zero operands) say the residue is the symbol key above; only symbols INSIDE inlines move one site against another (each counts once per expansion). Dead locals stay a marked number win, never source.
+- **A dial scan names a symbol-key residue**: run each structural variant over 0..31 initialised dead locals and plot the figure. Bands with period 32 (8 for offset-zero operands) say the residue is the symbol key above; symbols INSIDE inlines move one site against another (each counts once per expansion). **Qualified since**: so does the POSITION of dead locals in the caller ('The dial has a position' above), and on that function dead locals inside every inline were inert for the sites in question. Dead locals stay a marked number win, never source.
+
+- **The positional scan, as a tool.** One dial: 1..32 dead `int w = 1;` in front of every statement of the port, one build each; print one letter per distinct code. One letter everywhere: not a symbol-count residue, stop. Letters that depend on N only: the modulo-8 class. Letters that change with the position: take the two positions where the bands change and run the 32 x 32 grid. About 11,500 builds over six ports took one round and settled all six (no gain on any).
+- **A per-site signature separates a wrong spelling from wrong surroundings.** For a residue inside an x87 chain write, per site, the class of each instruction between the first x87 instruction and the call or store that ends the chain (`F` for `fild`, `f` x87, `i` integer): image `Fiiiff`, ours `Fiifif`. Score every text by the signature. If some 200 spellings of the statement leave the signature alone and REMOVING AN UNRELATED BLOCK in front flips it, the spelling is right and the cause lies in the surroundings.
+- **Disassemble the matched sibling before searching spellings.** When a parked port has a sibling that is byte-identical and contains the same statements, read the sibling's code for those statements first. If it shows the image's form, the statement's text is already known (copy it) and every further spelling search is void: the difference comes from what surrounds the block. One disassembly gave that answer after rounds of spellings. The reverse also informs: a sibling that lacks a cell or an instruction tells which part of the port brings it.
+- **Never run two swap-in-place tools on one source file.** The variant tools here write a variant over the tree's file, build, diff and restore. A background sweep and a foreground test on the same file gave results that looked like a law ("line breaks change the code"). Clean reruns showed nothing of the kind. One tool per source file at a time, or give each tool its own copy of the file and its own object name; and distrust any finding that formatting matters until it is repeated on an idle tree.
 - **Second-build trap: a virtual call spelled on a member OBJECT of a view class** (`c->sub.Virt(n)`) is devirtualised by clang into a direct call of the view's own, nonexistent member, while VC8 emits the vtable call. `(&c->sub)->Virt(n)` is byte-identical under VC8 and stays virtual under clang.
 
 ### Forms read off the listing: loop guards, parameter copies, element pointers, vector classes behind an x87 head (seven rounds on three tracks: one match) `[vc8]`

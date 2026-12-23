@@ -61,6 +61,10 @@ tree wrong.
   restore-only mode.
 - **Single-instance lock** (a non-blocking exclusive lock on a file in the ledger directory). Two instances
   would journal each other's trial text as the good base.
+  The same holds for small hand tools that swap a variant into the tree file, build and restore: a
+  background sweep plus a foreground test on one file produced a false law (formatting seemed to change
+  the code). Take the lock per SOURCE FILE in every such tool, or work on a private copy with its own
+  object name.
 - **One compiler at a time**, in its own process group with a timeout, the group killed on timeout or
   stop. Objects go to the shared build directory under fixed names, so parallel trials of one file race;
   an orphaned compiler writes an object after the restore.
@@ -323,6 +327,11 @@ object). The alternatives are structures read from the image, not expression spe
   (`byte-matching.md`, 'Exits, tests and loop variables', nested `if`). Record such results as closer
   ports, never as recovered source, and expect to undo them when the real structure is found (section 1
   there).
+- **Know when a port is outside the search's reach.** A sweep that returns ONE code for every variant is a
+  result: the varied property does not decide the residue. After the dials, the signedness of each sibling
+  variable and a matched sibling's listing have all said so, stop and record the residue class
+  (`byte-matching.md`, section 12, 'Residues that no source dial moved'). The alternative was measured:
+  hundreds of further spellings, the same code.
 - **A lower figure can be a store moved to the wrong place.** Two gains of a later beam search (14 -> 10,
   19 -> 17) had carried a store across the point where the image has it, and were rejected. The acceptance rule
   sees only the count, so add a check of the order of stores against calls and compares, or make that comparison
@@ -394,6 +403,11 @@ object). The alternatives are structures read from the image, not expression spe
   | trivial bodies for every callee, singles, pairs, all | 9 | 0 |
   | types, linkage, `const` and attributes of every declaration a function names, one at a time | 1 recorded | 1 (`noalias` on one callee) |
   | 36 value-preserving wrappers (64-bit round trips, rotations, byte swaps, unions, `x - x`) on every read | 2 recorded | 0, a probe only |
+  | 0..39 dead locals at the top | 4 more | 0 (one code each on three, bands on one) |
+  | the positional dial: 1..32 dead locals in front of every statement, then a 32 x 32 grid of two positions | 7 | 1 (a one-cell hit where two band edges meet; it rests on dead locals); 0 on six, about 11,500 builds |
+  | the port rewritten through the unreferenced out-of-line copies in front of it | 12 scanned, 6 rewritten | 0 (the same code, or worse) |
+  | orders of six member statements of one block (760 texts) | 1 | the block exact, the port closer |
+  | spellings of one statement scored by a per-site signature (about 230) | 1 | 0: the matched sibling already had the text |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
   reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on
