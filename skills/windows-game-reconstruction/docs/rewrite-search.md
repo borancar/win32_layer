@@ -232,6 +232,12 @@ object). The alternatives are structures read from the image, not expression spe
   a variable per case or per function); 9,900 texts on another port whose marks did not hold the answer stayed at 4 slot-blind lines.
 - **Null-test selects belong among the climb's moves** (`vc8-regalloc.md`, 'A null test of a pointer already
   dereferenced'), with the instruction count checked: where nothing dominates the test it is emitted.
+- **Score a window when one block is left**, and first compile the statement alone (`byte-matching.md`, 'Cut the function
+  down to the block that is left'): if the block is then right, no template of that statement can help, and the marks
+  belong in the code in front of it.
+- **Let the wrapped sites include `int` locals and every prefix of a member chain**, not only members and pointers: one
+  match needed the select on an `int` loop variable and had been missed by the narrower sweep. A site that lowers the
+  figure without closing is a place: permute the statements round it next (8 -> 4 -> 0).
 
 ## Limits
 
@@ -285,6 +291,10 @@ object). The alternatives are structures read from the image, not expression spe
   | `__restrict` on pointer locals | 66, and 12 best texts | 2 beyond the one that suggested it |
   | the same, wider, and climbed with other moves | about 50, and 28 small | 0 |
   | one statement moved up to four places, then the address device on each local | 57 | 0 beyond the one that suggested it |
+  | negated null selects on every readable prefix and `int` local, singly, in pairs and triples, from up to three texts each | 45 | 1, and the first half of another |
+  | two locals joined, or one split at a full assignment (60 s each) | 112 | 0 beyond the one that suggested it |
+  | a statement moved, paired with a both-arms test; a local alias replaced by its source, then both arms | 43 | 0 beyond those that suggested them |
+  | an `&&` condition without `else` as nested `if`s, and back (macro bodies not covered) | 98 | 0 |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
   reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on
