@@ -197,6 +197,12 @@ unit: 40 variants took 0.5 to 1 second where 40 separate compiles took 8 to 10. 
 - **One bad variant fails the whole unit.** Keep the line range of each variant, drop those the error lines point at and compile
   again; if that does not converge, split the batch in half.
 - **Compile every zero again alone, in its real file, by the normal build**, with the check that no other function moved.
+- **A renamed class can lose an inline.** On one constructor a member that the real build expands stayed a call in the
+  renamed copy: 3 raw lines more and one instruction fewer than the real build. Where the control differs, either score
+  against the batch's own figure for the known text or do not batch that function.
+- **No port at all: standalone batches.** For a small function that depends on one small class, put some 300 members with
+  different bodies in one unit without the project's headers: about 1,000 bodies a second. It found the body of a dead
+  double loop after some 113,000 random ones (`byte-matching.md`, 'Dead empty nested loops are deleted').
 ## Template sweeps over structure `[vc8]`
 
 A third kind, run by hand on ONE parked port: a template of the function with a few named holes, each with
@@ -282,6 +288,13 @@ object). The alternatives are structures read from the image, not expression spe
   lines and instruction count; raw lines only) and let them exchange members: a text that is right in structure survives in one
   while its raw figure is bad. One function went 2 -> 0 in 71 seconds after five separate sweeps had stayed at 2; removing edits left two
   null-negated reads. **held** *(match, by matching devices)*.
+- **Search PAIRS of both-arms sites exhaustively, neutral and worse singles included.** When the cell order's key says that two
+  objects each lack references, the two halves measured alone 8 and 16 from a base of 8, and a greedy search never joins them;
+  together 0 (`byte-matching.md`, 'Two tied cells in the wrong order'). Let the key say how many references are missing and
+  the pairs shrink to the statements that have that many. **held** *(match, by a matching device)*.
+- **A search cannot leave a wrong declaration.** 6,516 orders with a hand-written head, or 60,000 texts round a `volatile`, are searches
+  inside one wrong premise. Before the next sweep check the declarations (rule 18 of `byte-matching.md`), the jump targets
+  (rule 16) and whether the start text still carries a device.
 - **A device zero does not end the search for the source.** The same function was closed in another tree by two natural
   changes and no select (the annealed template above). Keep the natural text; and take a device zero as proof that the function is
   within reach, not as what the original said.
@@ -368,6 +381,13 @@ object). The alternatives are structures read from the image, not expression spe
   | the self copy through a second pointer | 36 | 0 (two lower figures) |
   | the real bodies of same-file callees in front of the caller, singly and in sets | 13 | 2 (8 inert, 3 worse) |
   | annealed whole-function templates of natural spellings | about 12 | 2 |
+  | pairs, then triples, of both-arms sites (worse singles kept) | 2, others cut short | 0 beyond the one that suggested it |
+  | every `extern` a function uses made `static`, in subsets | 5 | 0 (the one match came from reading the references) |
+  | literal types, casts, mirrored float comparisons, swapped operands | 6 | 0 |
+  | linkage of the file's inline helpers | 10 | 0 |
+  | 38 compiler option sets; debug information | 10 | 0 |
+  | a precompiled header | 3 | 0 |
+  | a self copy at each place, address-taken locals, dead zero stores (732 texts) | 1 | 0 |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
   reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on
