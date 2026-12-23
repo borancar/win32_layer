@@ -253,6 +253,8 @@ object). The alternatives are structures read from the image, not expression spe
   restart at random in 1% of the steps. Two functions closed after 16 or 172 and after 207 texts, where some 4,000 single forms had not
   moved the second. Then take the needless choices back out one at a time. **held** *(two matches, natural text)*. It finds only what the choices
   contain: climbs and plain sweeps of such templates on ten other ports, up to 60,000 texts each, gave no match.
+- **Sample at random with devices, then minimise WITHOUT them.** Three ports that had stood at one to ten lines for some fifteen rounds closed by one procedure: write the block that is left as a template with every value a named local, every spelling of each read, and two sites for a both-arms test with about twenty conditions; compile 6,000 to 15,000 random texts (100 to 600 a second for a small function); take the zeros and run a second, exhaustive template that leaves the devices out. In one function all devices fell away and plain source remained; the other two kept one and two. **held** *(three matches)*. The same method on four further ports (6,000 to 34,000 texts each) gave nothing.
+- **Check that the helper under test was really expanded.** Two sweeps were void because VC8 called the plain `inline` helper: the instruction count was far off in every text. Test with `__forceinline`, then see whether plain `inline` holds. A `static inline` that RETURNS an object with a destructor by value is not expanded at all and gets a private register convention; where the image has an ordinary member call, the source had no such function.
 - **Every combination of marks must be a correct program.** A climber took an option that left a variable unset, because
   that scored better. Check each alternative for definite assignment and for the same value before the run, not after it.
 - **Combine the climbers, then READ the result.** One climber that mixes the moves (locals put back into their uses,
@@ -388,6 +390,10 @@ object). The alternatives are structures read from the image, not expression spe
   | 38 compiler option sets; debug information | 10 | 0 |
   | a precompiled header | 3 | 0 |
   | a self copy at each place, address-taken locals, dead zero stores (732 texts) | 1 | 0 |
+  | each member store and read through a local pointer or reference, singles and pairs | 5 | 0 beyond the one that suggested it (one 32 -> 24) |
+  | trivial bodies for every callee, singles, pairs, all | 9 | 0 |
+  | types, linkage, `const` and attributes of every declaration a function names, one at a time | 1 recorded | 1 (`noalias` on one callee) |
+  | 36 value-preserving wrappers (64-bit round trips, rotations, byte swaps, unions, `x - x`) on every read | 2 recorded | 0, a probe only |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
   reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on
