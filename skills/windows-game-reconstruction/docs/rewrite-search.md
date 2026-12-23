@@ -167,6 +167,20 @@ Their hits are LEADS: the tools prove nothing about independence.
   of each statement that reads through a pointer, four greedy rounds. About 1,600 compiles in 3 minutes over 66 ports. The
   tool cannot know whether the promise is true: read the function for each hit.
 
+- **Move statements ACROSS a brace, as a sweep that changes the meaning on purpose.** Every rule above keeps the value, so none
+  of them can find a port that has a statement on the wrong side of an `if`. Variants: a statement out of a block or into
+  the one in front of it, from a head to the first line of the body and back, neighbours exchanged, a one-line condition
+  dropped. As a control it finds a known case (6 -> 0) within 30 texts. Over 41 parked ports there was no second one, and its
+  smaller gains (14 -> 10, 24 -> 13, 40 -> 34) moved stores away from the image's place. A hit is a question to the listing,
+  never a text to keep; compare the jump targets first, which needs no search (`byte-matching.md`, 'Method: jump targets,
+  literals and when to stop').
+- **Cross the head's exits with the last statement and the `return`** when some difference is common to every text of the
+  ledger (`byte-matching.md`, 'THE END OF A FUNCTION DECIDES ITS MIDDLE'): 9 x 8 x 3 texts closed a 1,495-instruction port on which
+  forty rounds of single edits had stopped, because each half alone was worse or inert.
+- **Added tests with two or more terms are a separate sweep from added tests with one** (`vc8-regalloc.md`, 'The same statement in
+  BOTH arms of an added test'): statement by variable by n; statement by `E - 1 && x`; runs of one to five statements by a
+  two-term condition; then pairs. Three functions closed with these forms, two of them after some twenty and forty rounds of other edits.
+
 ## Template sweeps over structure `[vc8]`
 
 A third kind, run by hand on ONE parked port: a template of the function with a few named holes, each with
@@ -310,6 +324,12 @@ object). The alternatives are structures read from the image, not expression spe
   | selects inside the file's own inline helpers | 4 | 0 |
   | code-free uses on whole right-hand values (90 s a text) | 15 | 0 |
   | direct stores to x/y and width/height fields through a pair reference | the parked list | 0 |
+  | statements moved across the neighbouring brace (changes the meaning) | 41 | 0 beyond the one that suggested it |
+  | n chained tests of one variable round each statement, then pairs (170 s a port) | about 20 | 0 beyond the one that suggested it |
+  | a statement in both arms of `E - 1 && x` | about 35 | 0 beyond the one that suggested it |
+  | runs of one to five statements in both arms of a two-term test (130 s a port) | about 25 | 0 beyond the one that suggested it |
+  | tails moved into the arms that fall through; early `return` against `else` | the parked list | 0 beyond the one that suggested it |
+  | the self copy through a second pointer | 36 | 0 (two lower figures) |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
   reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on
@@ -323,6 +343,9 @@ object). The alternatives are structures read from the image, not expression spe
 - **Re-measure the baseline when a whole log is errors.** A changed shell environment made every compile of one sweep fail;
   such a log says nothing about the forms. Do not suspend a sweep that holds the compiler lock either: every other tool
   then waits.
+- **A wrapper that clears the environment drops the sweep's settings.** Limits, seeds and beam widths set outside an `env -i`
+  wrapper never arrived, and a series of sweeps ran with the script's defaults. Pass settings as arguments, and print the
+  values in use at the head of each log.
 - **Clean the generated names.** Flags and wrapped results get placeholder names. Rename them afterwards
   from their condition, with a script that keeps a rename only where the object's code sections and
   relocations stay byte-identical and the identical set is unchanged, and that picks a name not visible in

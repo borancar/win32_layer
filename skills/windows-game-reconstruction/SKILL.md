@@ -159,7 +159,7 @@ Read the file for the stage you are in.
 
 | stage | file |
 |---|---|
-| Replacing functions piecewise and verifying a port (side by side, Lua control socket, hot patching, the hook DLL); bisecting a replay suite that starts failing | `docs/verifying-a-port.md` |
+| Replacing functions piecewise and verifying a port (side by side, Lua control socket, hot patching, the hook DLL); bisecting a replay suite that starts failing; auditing the ports that never matched against the image in an emulator | `docs/verifying-a-port.md` |
 | What the first full port taught (four builds, differential testing, signatures, layouts, drift checks) | `docs/armymen2-lessons.md` |
 | Running the original compiler on Linux (VC8 `cl.exe`, `link.exe`) | `docs/original-compiler.md` |
 | Byte matching: ideas with their survival status, per compiler | `docs/byte-matching.md` |

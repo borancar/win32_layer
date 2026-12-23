@@ -134,6 +134,48 @@ The source rules are in `byte-matching.md`, section 13, 'Matches that break the 
   tree points at the mode or the base, not at the change under test.
 - **Keep the binary of every revision the suite has run**, by revision. They make step 1 possible.
 
+## Auditing the unmatched ports against the image in an emulator
+
+A matched function needs no test of its meaning. A functional port that never matched has only the replay suite, which sees
+the paths a scenario reaches, and the reader's eye. The check that covers the rest: run the image's function and the port's
+object, both built for the original ABI, in a CPU emulator on the same random memory, and compare what each does to the world.
+
+- **What is compared**: the sequence of calls (target, receiver, arguments, and the records the arguments point to), the
+  writes outside the stack at every call boundary and at the end, the stack pointer on return, and the return value
+  masked to its type (floats with a tolerance). Registers and frame layout are not: they differ in every unmatched port.
+- **Callees are stubs.** Each call is recorded, popped by its known argument size and answered with a value drawn from
+  the seed, the same on both sides, also through output pointers. Small library helpers (float to int, 64-bit arithmetic,
+  string and memory functions) are run or modelled. An indirect call's argument size is solved from the stack depth.
+- **Memory is made on demand from the seed**: a page is filled when first touched, mostly with small integers, constants the
+  function compares with, plain floats and pointers into the same heap. Uniform random words reach almost nothing.
+- **Coverage guides it.** Keep the inputs that reach new blocks and mutate the words they read. For a block still unreached,
+  take the operands of the compare in front of it, find the word that supplied one, and set it to the other, one more and
+  one less; for a `switch` try every case. One to two minutes a function covered every block of 51 of 59 ports; list the uncovered
+  blocks, they are what is left to read by hand.
+- **Resolve the names first.** Addresses for the port's globals, function-local statics and guards come from the aligned
+  instructions of the two listings. A name that would need two addresses, or another one than the symbol table has, is a
+  finding before anything runs.
+- **Most reports are the harness's own.** Read each against the listing before touching the port. Seen: reads of unset stack
+  words; more argument words than the callee takes; a virtual call's argument size guessed wrong; an output the stub did
+  not write; a jump through a garbage pointer; two bodies the linker folded to one address.
+- **Run the second build's object the same way**, with the names the image calls out of line stubbed and the rest run
+  through. Two limits: a float outside the integer range converts differently (the original's helper keeps the low
+  word, the SSE conversion gives 0x80000000), so skip those runs; and register-argument callees are not modelled.
+
+**What it found**: 59 unmatched ports, one real difference. A port called two worker functions directly where the image
+calls their null-checking wrappers, so a null entry was passed on where the image skips it. The instruction
+diff hides this: call targets are masked. **held** as a method *(one project, one defect)*. The low yield is a
+result too: it says the parked ports carry no other difference that these inputs reach, and it is the evidence for calling
+an unmatched port functionally right. It does not replace the replay suite: callees are stubs, so an error in how two functions
+work together is invisible here.
+
+- **Cheaper checks to run first**, one compile each: jump targets and masked operands against the image (`byte-matching.md`,
+  'Method: jump targets, literals and when to stop'). In the same period the first of them found another behaviour bug, a store on the wrong
+  side of a brace.
+- **Check the harness by breaking a port**: change a compare or drop a store and see it reported before trusting a clean list
+  (`armymen2-lessons.md`: a harness that fed periodic data passed for a long time).
+- **After a fix, confirm that the identical set is unchanged**: an unmatched function can share a file with matched ones.
+
 ## Checking a batch of matching rewrites
 
 A matching rewrite changes source that the second (host-compiler) build also compiles, and it can add
