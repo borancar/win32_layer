@@ -159,6 +159,14 @@ Their hits are LEADS: the tools prove nothing about independence.
   cells or an exchanged register pair** (`byte-matching.md`, 'Two tied cells in the wrong order'). It rewrites control flow:
   read every hit for declarations and exits.
 
+- **Put a statement into both arms of an ADDED test, as a sweep**: every statement (or two neighbours) by every visible
+  scalar or member as the condition (`vc8-regalloc.md`, 'The same statement in BOTH arms of an added test'). One function
+  closed within 36 compiles. Restrict the conditions to variables that are set on every path, and discard hits whose
+  instruction count is off: many low figures were one or the other.
+- **`__restrict` on each pointer local, as a sweep**: every existing pointer local, then an added restricted local in front
+  of each statement that reads through a pointer, four greedy rounds. About 1,600 compiles in 3 minutes over 66 ports. The
+  tool cannot know whether the promise is true: read the function for each hit.
+
 ## Template sweeps over structure `[vc8]`
 
 A third kind, run by hand on ONE parked port: a template of the function with a few named holes, each with
@@ -273,6 +281,9 @@ object). The alternatives are structures read from the image, not expression spe
   | 0 to 46 unused declarations in front of the function | 87 | 0, one code each |
   | 0 to 39 dead initialised locals at the top | about 95 | 0 (15 react to the count at all) |
   | code copied into both arms of an `if`, depth 2 | 74 | 1, and the first half of another |
+  | one statement in both arms of an added test, climbed with other moves (75 s each) | 42 small | 0 beyond those found by the single sweep and by hand |
+  | `__restrict` on pointer locals | 66, and 12 best texts | 2 beyond the one that suggested it |
+  | the same, wider, and climbed with other moves | about 50, and 28 small | 0 |
   | one statement moved up to four places, then the address device on each local | 57 | 0 beyond the one that suggested it |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
