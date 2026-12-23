@@ -181,6 +181,22 @@ Their hits are LEADS: the tools prove nothing about independence.
   BOTH arms of an added test'): statement by variable by n; statement by `E - 1 && x`; runs of one to five statements by a
   two-term condition; then pairs. Three functions closed with these forms, two of them after some twenty and forty rounds of other edits.
 
+## Many variants in one compile `[vc8]`
+
+Most of a trial's time is compiler start-up and headers, not the function. Put N variants of the target into ONE translation
+unit: 40 variants took 0.5 to 1 second where 40 separate compiles took 8 to 10. A climber on top measured about 170 texts a second.
+
+- **How.** All copies stand at the target's place in its file, between the unchanged text in front and behind, each under its
+  own name. A free function is renamed. A member function goes into an empty class derived from the real one,
+  `struct V17 : Real { int f(int); }; int V17::f(int a) { ... }`, with `private` and `protected` defined to `public`. For a
+  constructor the class text itself is copied and renamed per variant. When the variants change types, inline helpers or a header's
+  text, give each its whole block (header text, types, helpers, function) in a namespace of its own.
+- **Prove it on every target first**: the unchanged text, batched, must give the same code as the normal compile. It did on every
+  parked port tried. The reason to check is that some residues depend on what stands in front of the function
+  (`vc8-regalloc.md`, the declaration count), and that a helper or a visible body is shared by all copies.
+- **One bad variant fails the whole unit.** Keep the line range of each variant, drop those the error lines point at and compile
+  again; if that does not converge, split the batch in half.
+- **Compile every zero again alone, in its real file, by the normal build**, with the check that no other function moved.
 ## Template sweeps over structure `[vc8]`
 
 A third kind, run by hand on ONE parked port: a template of the function with a few named holes, each with
@@ -223,6 +239,14 @@ object). The alternatives are structures read from the image, not expression spe
   237 -> 132 on a third port. The marks are readings of the listing (which conversion at which product, which accessor body,
   which arm first), so it combines levers a sweep would try one at a time. It does not help when the residue is numbering:
   76 orders of products and sums on one port gave 45 codes, none better.
+- **Anneal the template, do not only descend.** Two-line residues that had stood for forty rounds were pairs whose halves
+  are each worse or inert, so a climber that accepts only gains cannot reach them. Write the whole function with 2 to 13 NATURAL
+  spellings per statement (helper returning a value or the comparison, member or local as the bound, `break` in the arm or
+  behind it, block-scoped or shared object, the traits of every matched twin); change one to three choices a step; score raw
+  lines plus twice the difference in instruction count; accept a worse text with a probability that falls with the loss (`exp(-loss/2)`);
+  restart at random in 1% of the steps. Two functions closed after 16 or 172 and after 207 texts, where some 4,000 single forms had not
+  moved the second. Then take the needless choices back out one at a time. **held** *(two matches, natural text)*. It finds only what the choices
+  contain: climbs and plain sweeps of such templates on ten other ports, up to 60,000 texts each, gave no match.
 - **Every combination of marks must be a correct program.** A climber took an option that left a variable unset, because
   that scored better. Check each alternative for definite assignment and for the same value before the run, not after it.
 - **Combine the climbers, then READ the result.** One climber that mixes the moves (locals put back into their uses,
@@ -252,6 +276,18 @@ object). The alternatives are structures read from the image, not expression spe
 - **Let the wrapped sites include `int` locals and every prefix of a member chain**, not only members and pointers: one
   match needed the select on an `int` loop variable and had been missed by the narrower sweep. A site that lowers the
   figure without closing is a place: permute the statements round it next (8 -> 4 -> 0).
+- **A population search over single edits**, for the device sweeps above once each has stopped alone. An individual is a SET of edits to
+  one base text (both-arms tests, selects, dead reads, exchanges, up to a dozen); a step adds, drops or exchanges an edit or crosses two
+  sets, and favours edits that have helped before. Keep three populations under three scores (the usual one; structure first, that is slot-blind
+  lines and instruction count; raw lines only) and let them exchange members: a text that is right in structure survives in one
+  while its raw figure is bad. One function went 2 -> 0 in 71 seconds after five separate sweeps had stayed at 2; removing edits left two
+  null-negated reads. **held** *(match, by matching devices)*.
+- **A device zero does not end the search for the source.** The same function was closed in another tree by two natural
+  changes and no select (the annealed template above). Keep the natural text; and take a device zero as proof that the function is
+  within reach, not as what the original said.
+- **Start from every text that is right in ONE of the differing points**, however bad its figure: one match (14 -> 0) came from a text at
+  52 raw / 14 slot-blind that had one of the points right. A beam over hand-made structural choices (single changes plus random pairs) supplied such
+  texts, and the device sweep ran from each. The same beam closed another function by itself in 45 seconds (30 -> 0).
 - **Wrap whole right-hand values too**: initialisers, right sides, call arguments, address-of, sums, chains with a call in
   them. A sweep that wraps names and members only does not reach them; one match came from there.
 - **A template can wrap the value with a condition on ANOTHER variable.** `!p ? 0 : v->f` scored 0 and is not an identity;
@@ -330,6 +366,8 @@ object). The alternatives are structures read from the image, not expression spe
   | runs of one to five statements in both arms of a two-term test (130 s a port) | about 25 | 0 beyond the one that suggested it |
   | tails moved into the arms that fall through; early `return` against `else` | the parked list | 0 beyond the one that suggested it |
   | the self copy through a second pointer | 36 | 0 (two lower figures) |
+  | the real bodies of same-file callees in front of the caller, singly and in sets | 13 | 2 (8 inert, 3 worse) |
+  | annealed whole-function templates of natural spellings | about 12 | 2 |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
   reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on
