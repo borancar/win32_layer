@@ -238,6 +238,16 @@ object). The alternatives are structures read from the image, not expression spe
 - **Let the wrapped sites include `int` locals and every prefix of a member chain**, not only members and pointers: one
   match needed the select on an `int` loop variable and had been missed by the narrower sweep. A site that lowers the
   figure without closing is a place: permute the statements round it next (8 -> 4 -> 0).
+- **Wrap whole right-hand values too**: initialisers, right sides, call arguments, address-of, sums, chains with a call in
+  them. A sweep that wraps names and members only does not reach them; one match came from there.
+- **A template can wrap the value with a condition on ANOTHER variable.** `!p ? 0 : v->f` scored 0 and is not an identity;
+  `p ? v->f : v->f` gives the same code and is. Check every hit for this, or generate only forms that are identities.
+- **Give a new sweep a control**: it must find a known zero from the text before it. One sweep over parameter orders was void,
+  because its pattern took a declaration keyword for the helper's name, and looked like a negative result.
+- **When a device closes a function, look for the natural form at the SAME place.** A dead read of a member in front of
+  another turned a base/index order; the source was a test that names that member first (`byte-matching.md`, 'The
+  base/index order of an indexed address').
+
 
 ## Limits
 
@@ -295,6 +305,11 @@ object). The alternatives are structures read from the image, not expression spe
   | two locals joined, or one split at a full assignment (60 s each) | 112 | 0 beyond the one that suggested it |
   | a statement moved, paired with a both-arms test; a local alias replaced by its source, then both arms | 43 | 0 beyond those that suggested them |
   | an `&&` condition without `else` as nested `if`s, and back (macro bodies not covered) | 98 | 0 |
+  | every parameter order of the static helpers called | about 40 | 0 beyond the one that suggested it |
+  | a call or member read (`int`, `float` results) in both arms of `if (this)` | 19 | 0 beyond the one that suggested it |
+  | selects inside the file's own inline helpers | 4 | 0 |
+  | code-free uses on whole right-hand values (90 s a text) | 15 | 0 |
+  | direct stores to x/y and width/height fields through a pair reference | the parked list | 0 |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
   reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on
