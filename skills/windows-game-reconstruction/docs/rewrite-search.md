@@ -237,6 +237,31 @@ object). The alternatives are structures read from the image, not expression spe
   variant whose anchor occurs more than once.
 - **An identity-inline sweep** (every member read wrapped in an inline getter, up to three at once) over 33
   more small ports lowered nothing: like the greedy search it is spent once it has been through the list.
+- **The naming sweep.** NAME wraps a codeless template (`vc8-regalloc.md`, 'The rotation is a strict cycle over UNNAMED
+  temporaries', the codeless stand-in) round every read, address, call argument, right-hand side, returned value,
+  parenthesised group, cast operand and binary operand the regular expressions find on one line; UNNAME substitutes a
+  local used one to four times by its initialiser. Run it over the whole file and every project header it includes
+  (shadow copies), singly, then in pairs and triples over the DISTINCT codes only. Validate the device on a matched
+  function first: remove a named local it is known to need, and check that the wrap restores zero. Limits: 10 to 40
+  in a hundred of the wraps do not compile (declarations, lvalues, references to temporaries) and are skipped, not
+  retried in another form; UNNAME of a local used more than once can move a read across a store, so any hit needs a
+  behaviour check; a file that does not build under the warning-as-error guard for temporaries bound to references
+  is swept without that guard, and a hit there is read by hand.
+- **The context sweep.** One tool lists, per port, the direct callees read from the IMAGE (thunks followed), the object
+  that owns each, whether its body stands in front of the port in our listing, and whether the call bypasses the link
+  thunk table; a second measures whole merged texts out of tree. Put each near, lower-addressed callee's REAL body in
+  front, one compile each. Never substitute empty bodies: that sweep made every port worse and shorter and measured
+  nothing (`byte-matching.md`, 'Callees the compiler can see').
+- **Print a site signature on every line of a sweep.** One letter per site (the site's instructions equal the image's)
+  or a dot, plus a short hash of each wrong site's code. The figure alone hides which sites a change moves; the
+  signature shows at once the sites that NO variant moves, which are structure and not a dial, and the sites that are
+  right only in bands of a dial.
+- **A template whose instruction count nobody can explain is not a result.** One generated family came out about 15
+  instructions longer than every hand text of the same form. Redo one member by hand before concluding anything, in
+  either direction.
+- **Do not read or copy the tree file while a background sweep is swapping variants into it.** A copy taken as 'the
+  original' was a dialled variant. Wait for the sweep, then check the version control status; better, sweep out of
+  tree.
 - **A named-local getter sweep** (every member read wrapped in `{ T n = o->n; return n; }`, greedy) is cheap and
   rare: over about 90 parked ports it moved three. One of those was a loop bound that also gave the image's
   instruction count (`vc8-regalloc.md`, 'Use counts, coalescing and where a flag is declared'); try that one place
@@ -426,6 +451,12 @@ object). The alternatives are structures read from the image, not expression spe
   | one statement in both arms of a test against a constant new to the function, every statement by every identifier | 8 | 0 beyond the one that suggested it (two diagnostics) |
   | `noalias` on each callee declaration, singly | 12 | 0 (76 of 80 inert, 4 worse) |
   | naming or unnaming the accessor's pointer at each of two lookups, by accessor, check and store forms (about 1,300 texts) | 1 | 0 (one text with every register right and one store moved) |
+  | the naming sweep: a codeless named-local probe round every value, and single-use locals substituted; singles, pairs, triples on four | 10 (162 to 1,020 wraps each, 9 to 101 distinct codes) | 0: no variant below any port's own figure |
+  | the real body of each near, lower-addressed callee in front of the port | 7 with such a callee, of 13 | 6 inert; 1 active (the one thunkless callee) and worse by count: a port tuned in the wrong context |
+  | empty `noinline` bodies for the callees | 13 | invalid: 20 to 500 lines worse with fewer instructions |
+  | single changes of a whole-function template (216), then term orders, two-dial grids and an anneal, with a callee's body in view (about 3,500 texts) | 1 | 261 -> 84 by one change (a by-value inline parameter to a `const` reference); three sites never moved |
+  | zero stores to an `extern` at each block of a loop, singly and in pairs, with a non-zero control | 1 | a diagnostic: the image's allocation exactly with two; no source |
+  | factor flips and casts of the products of one row (96 forms) | 1 | 3 codes, all of them term placements: not a dimension |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
   reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on
