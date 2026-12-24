@@ -245,12 +245,21 @@ This header is the part to read every time. Do not read the file whole.
 | `cmp [param],imm` in one `switch` case although a register holds the parameter (VC8) | `vc8-regalloc.md`, 'Ranges, separate variables and lending' (the region of a parameter's register) |
 | a constant in a callee-saved register that ours writes as immediates, EH states two higher, a few instructions missing | 13, 'Missing structure behind a register residue' (a dead block) |
 | a load of a global and the load of a spilled field exchanged in front of a call (VC8) | `vc8-regalloc.md`, 'Allocation events, ranks and visible callees' (a deferred spill store) |
-
 | the dead-local dial at the top shows two or more band edges and no count gives every site (VC8) | 13, 'x87 operand order: the symbol key' (the dial has a position: sweep two positions) |
 | `cmp [p+N],imm; jcc; mov r,[p+N]`: a member tested in memory and read again, nothing in between (VC8) | 13, 'Named locals, inline bodies and evaluation order' (a getter that returns a small record by value) |
 | of two members of an address-taken local read twice, one stays in a register and the other is read from memory again (VC8) | same section (the read is shared only up to the next store in source order) |
 | an integer store on the other side of the next x87 instruction of a `fild` chain; x87 reloads at a join in an order that needs `fxch` (VC8) | `vc8-regalloc.md`, 'Whole-function levers found in ports' (the two-wide clock; reload order at a join, open) |
 | every dial gives one code, or a second code that leaves the residue where it is (VC8) | 12, 'Residues that no source dial moved' (stop) |
+| an `ebp` frame with no other reason for one; a stretch that reads every value from its frame home; `dec r; jne` where VC8 writes `sub r,1` (VC8) | 13, last subsection, 'An `__asm` block in an esp frame' (evidence, frame, cells, values round the block) |
+| `mov bp,ax; shl ebp,16; mov bp,ax; shr ecx,1; rep stosd; adc ecx,ecx; rep stosw` taken for hand-written assembly (VC8) | same group (it is VC8's code for a 16-bit fill loop) |
+| a value stored at its definition, in one callee-saved register early and in another behind a call (VC8) | `vc8-regalloc.md`, 'Allocation events, ranks and visible callees' (a scalar and the re-read cell of an escaped record) |
+| a variable copied into a record never gets a register, and two parameters do (VC8) | 13, 'Callees the compiler can see' (a record that escapes into a callee without a body) |
+| scratch registers one step off from one statement on, also after every code-free device; `mov <callee-saved>,<scratch>` of a temporary (VC8) | `vc8-regalloc.md`, same section ('The rotation is a strict cycle over UNNAMED temporaries': name or unname values, in pairs) |
+| the listing diff is empty or the body is byte-identical and the function still differs (VC8) | 13, 'Read the unwind funclets when the diff says zero' |
+| two reloads in exchanged order behind an `__asm` block, every other line equal (VC8) | `vc8-regalloc.md`, 'Reload order behind a region that borrowed two registers' (a both-arms test against a constant new to the function) |
+| a parameter read from its home at every site, while two other values hold each other's callee-saved registers whatever their weights (VC8) | `vc8-regalloc.md`, 'Allocation events' (a parameter out of the register candidates) |
+| three or four values of a call-free stretch in each other's registers; two parameters of equal weight exchanged (VC8) | same section (first-read and first-use order) |
+| an unreferenced cell inside the frame, no store and no read (VC8) | 13, last subsection, 'Cell ranking' (a member that is never assigned) |
 | a matched function differs in a linked image; moving functions between source files | `translation-units.md` |
 | driving a headless external agent | 14 |
 
@@ -2367,7 +2376,6 @@ once the binary matches.
   | dead initialised local that READS a live member (`float q = v.x;`) | x87 operand order, the byte order of an inlined `memcmp` | section 13, 'x87 operand order: the symbol key' |
   | the same read through an empty by-value inline (`static inline void Seen(int v) { int s = v; }`) | the same, at places where the plain dead local is inert | same entry |
   | plain dead initialised locals at the top, by their count (`int w = 1;`, period 32) | x87 operand order | same entry, the chunks of 32 |
-
   | plain dead initialised locals in front of TWO chosen statements (two counts and their sum modulo 8) | x87 operand order where one count at the top never fits | same entry, 'The dial has a position' |
   | a test written twice (`if (d > 0) if (d > 0) F();`) | `cmp r,<zero register>` in place of `test r,r` | `vc8-regalloc.md`, 'Allocation events' |
   | reference bound to a scalar (`double &w = t;`) | rounding stores, shared constants, a flag kept in memory | `vc8-regalloc.md`, 'Allocation events' |
@@ -2392,6 +2400,8 @@ once the binary matches.
   | address of a tested variable taken by an empty inline (`Touch(&m);`) | stops the threading of a jump past `m`'s test | section 13, 'Jump threading', construct, then test and fill |
   | a stand-in loop body whose selects fold to nothing | keeps an otherwise dead loop, with its hoisted load | section 13, 'Dead empty nested loops are deleted' |
   | `__restrict` on a local pointer (only where the promise is true) | a load in front of an earlier store | section 13, '`__restrict` on a local pointer' |
+  | the same statement in both arms of a test against a constant that occurs NOWHERE ELSE in the function (`if (m == 9) S; else S;`) | the order of two reloads behind an `__asm` block (one function); constants the function already uses are inert | `vc8-regalloc.md`, 'Reload order', the new-constant test |
+  | address of a PARAMETER taken by an empty inline (`Touch(&e);`) | takes the parameter out of the register candidates, and with it the callee-saved roles of other values | `vc8-regalloc.md`, 'A parameter out of the register candidates' |
   | loops with no effect (an inline pass whose results are unused, or empty one-iteration loops) | base/index order of later addresses, by their count | section 13, 'The base/index order of an indexed address' |
 
   The `[vc6]` line above ('a dead non-volatile read is deleted before it can matter') does not hold on VC8 for these forms.
@@ -2714,6 +2724,39 @@ mostly header-less, so the lever is what else is defined in the unit.
   of what was ruled out, and leave the port until a NEW mechanism turns
   up on another function. The dials of these rounds each closed the
   function they were read from and nothing else.
+
+  **Since** (four classes re-opened, two closed). A new mechanism did turn
+  up on another function, as the rule expects:
+  - *The scratch rotation read as two coalesced definitions* closed on one
+    of its two ports with no device: two values put into named locals,
+    because the rotation is a cycle over unnamed temporaries only
+    (`vc8-regalloc.md`, 'The rotation is a strict cycle over UNNAMED
+    temporaries'). On the other port a both-arms test shows the same
+    reading (one step between head and body) and no source form yet.
+  - *The unreferenced 4-byte cell* of that port was the first member,
+    never assigned, of a record whose other member is built inside the
+    record's constructor; the unwind funclet said so (section 13, 'Read
+    the unwind funclets when the diff says zero').
+  - *A reload order* behind an `__asm` block closed with one both-arms
+    test against a constant new to the function (a device). The same test
+    swept over eight other parked ports lowered none (`rewrite-search.md`).
+  - *One scratch register at one of two identical lookups*: about 1,300
+    more texts; the measured tables are in `vc8-regalloc.md`, 'Two
+    identical lookups'. Open.
+  - *The figure block of five live values*, read again: the image copies a
+    scratch temporary into a callee-saved register (`mov ebx,ecx`) because
+    all three scratch registers hold live temporaries. Ours keeps one of
+    those values as a variable in a callee-saved register and never runs
+    out. The needed evaluation order (first coordinate, both sizes, second
+    coordinate) was not reproduced; the order of an inline's arguments
+    does not dictate it. Open.
+  - *New, open*: one call written in both arms and hoisted at tree level
+    (the two calls are the same expression) leaves an x87 arm scheduled
+    one slot early against the image (`fstp; SUB; fld; LEA; fmul; LEA;
+    fstp` in the image, a strict integer/x87 alternation starting behind
+    the first `fstp`; ours starts it one instruction sooner). Making the
+    arms' calls differ gives a third schedule. Inert: where the float
+    temporary is declared, the inner cast.
 - `[vc8 rtm]` **Parked on RTM and not retried on SP1:** a flag store scheduled
   after a call's argument pushes; `xor reg,reg` for a stored zero where ours
   uses an immediate; a loop's list and count registers swapped; a
@@ -2792,7 +2835,12 @@ mostly header-less, so the lever is what else is defined in the unit.
 - **A function mixing C++ and `__asm` has a frame the source cannot steer.**
   `[vc8]` **held.** VC8 places the asm-referenced locals regardless of names,
   scope or declaration order; if the frame differs, the original was whole asm:
-  use the naked form (evidence in the project's asm doc).
+  use the naked form (evidence in the project's asm doc). **Qualified
+  since**: in an `ebp` frame the cells of the locals a block names follow
+  DECLARATION order when they are declared C style at the top, and seven
+  functions matched as C++ round their blocks (last subsection of section 13,
+  'An `__asm` block in an esp frame'). Conclude "whole asm" only after that
+  has been tried.
 - **Still open:** the image returns the argument where ours folds the constant
   0 on an empty or null path (0x49cbd0, 0x536f50); taking the parameter's
   address does not stop the fold.
@@ -7360,6 +7408,20 @@ mostly header-less, so the lever is what else is defined in the unit.
   less): the comparison has to follow `__ehfuncinfo`/`__unwindtable`,
   and a tool that derives function ends from a list of starts gives
   absurd distances where the list misses a start.
+- `[vc8]` **Read the unwind funclets when the diff says zero.** Symptom: the
+  listing diff is empty, or the body is byte-identical, and the full byte
+  comparison still rejects the function. The usual diff tools do not print
+  the funclets; they lie in front of the handler that the function's second
+  push names, and a byte comparison reaches them only once the body is
+  equal. On one function the image's funclet was `lea ecx,[member]; jmp
+  ~Member`, ours `lea ecx,[record]; jmp ~Record`. A funclet that destroys a
+  MEMBER directly, while the member sits at an offset inside a cell group,
+  says the throwing call is made while only that member is built, that is
+  INSIDE the record's constructor: `Rec(Block &r, const char *s) : part(s)
+  { r.Join(part); }`, not the record built first and joined afterwards (same
+  body bytes). The funclets name each destructible object's exact address
+  and type, so read them before trusting a zero and before choosing between
+  a record and its member. **held** *(match)*
 - `[vc8]` **An original two to five times larger than the port is a
   helper it has in line.** VC8 never inlines the port's `static`
   helper; list the ports whose object calls a same-object function that
@@ -9563,6 +9625,8 @@ Two rounds over parked ports: four matches (236 -> 0, 243 -> 0, 59 -> 0 and 29 -
   - *It is not a cure-all.* On eleven further ports the bodies did nothing on eight (on one of them all 15 subsets of four callees) and did harm on three (18 -> 50 raw, about 260 on the largest). Harm says either that the original did not see that body or that the caller's text is still wrong elsewhere (the record-form entry below): do not keep the move, but repeat it after a structural fix. Moving bodies that stand in front of the caller BEHIND it changed nothing on four ports.
   - *Afterwards* move the one definition, do not leave a copy; then check that the callee itself and the functions of the file it left are still identical (`translation-units.md`).
 
+- **A variable copied into a record that escapes never gets a register.** This is the first entry seen from the other side: the symptom is not a reload behind the call, but a value the image keeps in a callee-saved register for the whole function staying in memory in ours, while two parameters take the registers. The value is copied into a box (`box.x = p.x;`) whose address goes to a non-inline call of which only a declaration is in view. Found by REMOVING things from the failing region: the call, then each argument (`F(0, &d)` gave the image's roles, `F(&box, 0)` did not), so the escaping box is the cause and not the call. With the callee's real body in view (it stays a call): the image's roles, 278 -> 61 lines together with one statement order. A truthful `noalias` gave the same roles but left 33 lines that looked like an ordering puzzle elsewhere (two members exchanged in one arm; 1,400 orders of six statements inert); the body closed it. So the last residue of a missing body can show far from the call. **held** *(match)*
+  - *A probe before any hand work*: `__declspec(noalias)` on ONE callee declaration at a time, the callees read from the port's listing, the figure compared, the file restored (half a second each; constructors and destructors in a second pass). A declaration that moves the figure is a candidate for a body. Over twelve parked ports: 80 declarations, 76 inert, 4 active and all worse, each a callee of another translation unit or one for which the promise is false. So the probe also says when NO port is waiting for a body. It does not see virtual calls.
 - **A member defined inline in its class and too large to inline is still analysed.** Symptom: a field of a local record is kept in a callee-saved register across an out-of-line call that receives the record's address, and reloaded only on the arm that calls a second, writing function (`if (!area.Contains(&t)) area.Clip(&t, &pair);`, the reload after `Clip` only). With the two read-only tests merely declared, the reload is absent everywhere and another value holds the register. With their bodies in the class, as a shared geometry header would have them, the compiler still emits calls and has the image's promotion and reload. This is the existing mod-ref entry ('Intra-TU interprocedural Mod/Ref', K-rounds subsection) for header inlines. **held** *(micro)*. In practice: put an `inline` copy of the callee's out-of-line text above the caller (`inline int Rect::Contains(const Pt *p) const { ... }`); VC8 still emits the call. Without it both points are pure memory and the registers go to other values. Tells: values in callee-saved registers surviving a call that takes the address of their record, every write of a field also stored to its home, a reload only where the register was given away, and at a join `mov [home],r; jmp J; ...; mov [home],r2; J: mov r,[home]`. Mod/Ref is per OBJECT, not per field: a body that writes one field makes the whole record memory again, exactly as with no body in view. A value stored in front of such a call and held across it is the 'lent register' shape (`vc8-regalloc.md`, 'Ranges, separate variables and lending'). List a parked family's shared callees through the link thunks: seven callers of one clip routine were parked together for this one reason.
 - **Which callees to define is read from the image, and one too many shows.** Defining the writing function in the same file as well made the caller's frame 0xc smaller than the image's in one port: there it was out of line in another file. In the other port, whose image has the writer directly above the caller, the best variant defines it. Use the frame size and the reloads to decide per callee. **partial**: in both ports the compiler then promotes a different field than the image does. **open.**
 - **Visibility also decides whether the record SHARES its cell.** With the callee only declared, a record whose address it receives never joins another cell (function scope, a block of its own, an array, pointer or reference parameter: all alike); with the body in view, still not expanded, the record is no longer escaped and shares by liveness. Tell: a pointer or scalar stored INTO the first word of an address-taken record's cell behind the record's last read; an 8-byte record's cell in the middle of the 4-byte cells. Three things to check per callee, then: what it may write, whether its argument still counts as escaped, and which members stay promoted across the call. The inverse test holds: two more bodies in view, which that unit does not have, cost 476 lines. **held** *(port 136 -> 40 with every cell right, then 2; a match on a sibling)*.
@@ -10283,6 +10347,9 @@ Eighteen rounds on three parallel tracks over parked ports. Seventeen matches (a
   - A load in front of the stores that precede its call (`mov eax,[esi]; push; stores; call`) is the argument read into a local first (`p = e->src; ...stores...; p = F(p, buf);`): 300 -> 56. A count loaded AHEAD of a call and used behind it (`mov ebp,[this+N]; call`) is a local read there (`int i = n; ...; Compute(); v[i] = ...; n++;`), at the one inline site that shows it, not in the shared helper. *(two ports)* A member of another object read into a local in front of stores through `this` is the same (322 -> 46): a load written behind such a store cannot move in front of it, and the scratch rotation of twelve later call blocks followed. *(port)*
   - In `strcmp(a, b)` the first operand goes to `esi`, the second to `edi`: `esi` on the literal is `strcmp("LIT", buf)`. *(match)*
 
+- **`p += a; p -= b;` against `p = p + a - b` on a point with one member in a register.** The in-place operators keep the OTHER member's entry value in its scratch register across the branch into the arm (`add ecx,[m]`); the operator chain reloads it from the record (`mov edx,[p+4]`), one instruction more. Seven other spellings of the chain (free or member operators, by value, through `+=`, a second copy of the point) compile like the chain. Related: adjacent `x += a; x -= b;` on one scalar member are folded to `x += a - b` on the memory cell, and the member loses its register when its rank is marginal. **held** *(match, the last step, 41 -> 0)*
+- **In-place shifts on a record's members against one expression.** `lim.w = d->w - 1; lim.h = d->h - 1; ...; lim.w <<= 8; lim.h <<= 8;` and `lim.w = (d->w - 1) << 8;` give the same instructions at the place and the OTHER scratch order further down (a virtual call's `mov eax,[ecx]; mov edx,[eax+N]` against `edx`/`eax`). Tell: a sibling function shows the shift as `shl dword ptr [m],8`. Some 45 other forms (wrappers, getters, a `switch`, `goto`, dead statements, both-arms tests) were inert or left code. **held** *(seven sibling matches)*
+
 **Flags, range tests and loop heads**
 
 - **`return 0` laid out behind everything, and a threaded `a && b` arm out of line behind the body: the body is NESTED**, `int r = 0; if (a || b) { ...; r = 1; } return r;`. `if (!a && !b) return 0;` puts the `return 0` epilogue in front of the body. The result variable also sets the registers (`vc8-regalloc.md`, 'A result variable declared first'). The port's `goto`, `break` and negated-`||` forms were rewrite-search residue; the natural `&&` chains with `= 1` / `= 0` arms are the image's. **held** *(match, 73 -> 0 after six rounds had it as a register permutation)*.
@@ -10369,10 +10436,23 @@ Eighteen rounds on three parallel tracks over parked ports. Seventeen matches (a
 - **A local of another TYPE in the home of a parameter whose address escapes is the parameter itself.** Symptom: everything right but one float's cell, which in the image is the home of a by-value `int` parameter that was passed by address. No local can get that cell: an escaped parameter lives to the end of the function. Source: a by-value union, `union Num { int n; float z; };`, the parameter used as `n` first and as `z` later. It takes the same 4 stack bytes and the reuse is defined behaviour, but the function's decorated name changes, so the callers' spelling needs an alias. 96 spellings with separate locals had been inert. **held** *(match, 6 raw / 0 slot-blind -> 0, together with null-negated selects on two pointer reads, which are matching devices)*. That the original had a union, rather than a cast through the parameter's address, is not known.
 - **Parameter homes** *(open)*: dead homes are offered first-fit starting from the LAST parameter; a 4-byte by-value record is offered like a scalar; dead early references do not change the order. An image that leaves the first parameter's home unused and reuses an address-taken parameter's was not reproduced.
 
+- **An unreferenced cell inside the frame is a member that is never assigned.** Of every form tried (unused locals whose address an empty inline takes, dead reads, records passed to empty inlines, address-taken scalars) only an unreferenced MEMBER of a referenced aggregate leaves a cell with no instruction; an address-taken scalar gets a cell only together with a store that stays. And an escaped record cannot lose a store, so an unset cell beside a cell that is re-read behind a call names the record: its last member is simply never written (`struct Origin { Pair pos; int w, h; };` with `h` unused). A constructed pair in its place drops the dead member's store and keeps the cell, with the wrong ranks. **held** *(two matches)*
+
 **An `__asm` block in an esp frame**
 
 - **`mul [mem]; shrd eax,edx,N` with NO `shr edx,N` behind it is an original `__asm` block.** Every C spelling of a 64-bit product shifted right (`__emulu`, `(unsigned __int64)a * b >> 20` with any casts, a named 64-bit local, a division) emits the dead `shr edx,20`, takes the multiplier from a register, and without the intrinsic calls the 64-bit multiply helper. `__asm { mov eax, g } __asm { mul f } __asm { shrd eax, edx, 20 } __asm { add p, eax }` gives the four instructions exactly, operands addressed off `esp`: a block that only names variables keeps the esp frame, so an ebp frame is not a necessary sign of inline assembly. The variables the block names stay in memory around it (a parameter read from its home at every nearby use, members stored in front of the block and reloaded behind it); without the block VC8 gave that parameter a callee-saved register for the whole function and the port's register plan was off for that reason alone (266 lines). Tells: a 64-bit multiply-shift without the dead shift; a heavily used parameter that is never enregistered; member stores of a record directly in front of a `mul`. A scan of the parked ports for `shrd` and one-operand `mul` (other than a `new[]` size) says how many there are. **Rule: report it; whether an inline-assembly block goes into the reconstruction is the owner's decision.** *(micro; port)*
 - **Check a routine transcribed as original assembly against the C port it replaces**, on random inputs, comparing the output buffer and the globals (two blitters, 200,000 random calls, no difference). It checks the C text the second build may go on using, which the byte match does not. Look for reads the C lacks: one indexed load read the word in FRONT of the table for index 0 and dropped it, harmless in the image and out of bounds in a port. **held** *(two functions)*.
+- **Evidence that a stretch inside a C++ function was an `__asm` block.** Seen together on matched functions: every value in the stretch is read from its frame home, also values that hold registers on both sides of it; loops closed by `dec r; jne` (VC8 writes `sub r,1`); `test dword ptr [local],imm` on a local; a 16-bit store through `ax` of a value built in the stretch; the C part in front ends with a run of stores of exactly the values the stretch reads. NOT evidence: `mov bp,ax; shl ebp,16; mov bp,ax; shr ecx,1; rep stosd; adc ecx,ecx; rep stosw` is VC8's own code for `for (unsigned j = n; j; j--) *q++ = c;` over 16-bit elements, and a function with an esp frame, compiler loop padding and no register kept by convention is C. **held** *(eight matches with blocks; one function cleared as C)*
+- **What a block does to the frame.** A block with a LABEL or a jump gives `push ebp; mov ebp,esp`; the same block without one keeps the esp frame and gets saves of the registers it writes round it (a micro pair that differs only in the label). In the `ebp` frame:
+  - the locals the block names get cells in DECLARATION order from `ebp-4` down: declare them C style at the top of the function, in cell order;
+  - 8-byte records with disjoint lifetimes share a cell, so two roles in two adjacent cells are two records and not four scalars (one function 89 -> 71 -> 48 lines with records and top declarations, then matched);
+  - locals take dead parameter homes, a byte local the LAST byte of a dead 4-byte home (`[ebp+0xf]`); assigning to the parameters themselves gives the same bytes;
+  - a local set to a constant has to be assigned in front of the copies beside it, or it is homed in a dead parameter slot.
+
+  This qualifies 'A function mixing C++ and `__asm` has a frame the source cannot steer' (section 13, early): try these before concluding that the whole function was assembly. **held** *(seven matches)*
+- **Values round a block.** A value live across a block that writes its register is stored at EACH definition and reloaded behind the block (behind the enclosing loop when the loop does not need it): a reload behind a block is not a second variable. A block ends global value numbering for globals (stored in front, read again behind) but not for a local that does not escape, even one the block names: later uses still come from the register and the block only forces the stores *(micro)*. The ORDER of the reloads behind the block is not declaration order and not, in general, the order of first definition: one probe followed first definition, a second gave the reverse, and there an added `else if` arm or one more use of a variable flipped it, with the same registers either way. Closed on one function by a device (`vc8-regalloc.md`, 'Reload order', the new-constant test). **open as a rule**
+- **Forms round the blocks.** `fld`/`fstp` per float and then a `fld` of the copy is a member-wise copy of a named pair (`o.x = v->x; o.y = v->y;`). A `while (g)` on a global itself, against `if (g) { do ... while (g); }`, drops the loop-head padding. An offset used with a fetched pointer is a named local in front of the call that fetches the pointer. The in-place shift is in 'Records read off the stores' above.
+- **Limits of the inline assembler.** Instruction mnemonics are reserved words inside a block (a variable called `esc` cannot be named there, C4405): rename the variable. A member inherited from a base is not resolved (`mov ecx, box.w` with `box` of a derived struct, C2411): the record a block names must declare its members itself. The blocks assemble under a second compiler too, which reloads its own registers behind them. And a block is not the C port it replaces at the edges: `dec ecx; jne` runs the body before it tests, so a count of zero runs 2^32 times where a C loop ran none. Check that the callers exclude it and record it as the original's behaviour.
 
 **Inlined library calls**
 

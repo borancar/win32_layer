@@ -152,3 +152,22 @@ one `??_G` for all views. Two checks, both cheap, after every round that adds a 
   `new T` whose view is smaller than that, and a *ported* constructor whose view is larger. Two different types that merely share a
   name (a path point and a route point) get distinct names. The image's sizes are also a matching aid: a view larger than the
   allocation has a wrong tail.
+
+## A fix applied to the compiler's assembly must reach every instruction
+
+Some differences between the original's compiler and the second one have no compiler option and are fixed at the build: compile
+to assembly, rewrite it with a script, assemble. The usual case is float to 32-bit integer: a 1990s to 2000s CRT helper converts
+through a 64-bit integer, so infinity, NaN and values past 32 bits give the low word of that result (0 for infinity and NaN, the
+wrapped value otherwise), while the second compiler's truncating SSE instruction gives 0x80000000. The script keeps the fast path
+and redoes the conversion on the x87 only when the result is 0x80000000. Two ways such a step silently misses sites, both seen:
+- **The pattern anchored at the end of the line.** The compiler appends a comment to some instructions (a constant's value, a
+  spill note), and a pattern that ends at the operand skips exactly those lines. Allow a trailing comment, and take the
+  mnemonics from the compiler's output, not from memory (both operand widths, both syntaxes if the build mixes them).
+- **A build rule that does not run the step.** A second rule for a special group of sources (another option set, another
+  directory) compiled straight to an object. Every rule that compiles game code has to go through the same three steps; put them
+  in one macro so that a new rule cannot leave the step out.
+
+The check that finds both: disassemble the finished OBJECT files and count the unpatched instructions (a conversion not followed
+by the patch's compare). It must be zero, and it belongs in the build, since the script's own count of rewritten sites says
+nothing about the sites it did not see. Symptom when it is missing: a rare divergence from the original in a lockstep run, at a
+conversion of an out-of-range or infinite value, in some functions and not in others with the same source text.

@@ -167,6 +167,15 @@ Their hits are LEADS: the tools prove nothing about independence.
   scalar or member as the condition (`vc8-regalloc.md`, 'The same statement in BOTH arms of an added test'). One function
   closed within 36 compiles. Restrict the conditions to variables that are set on every path, and discard hits whose
   instruction count is off: many low figures were one or the other.
+- **The same sweep with a constant new to the function**: every one-line statement by every identifier of the function,
+  `{ if (X == K) { S } else { S } }` with `K` a value the function does not use (`vc8-regalloc.md`, 'Reload order', the
+  new-constant test, which closed one function by hand). Eight parked ports of 2 to 37 lines, some 2,400 variants, about 370
+  of them code-free: none lower. The two lower figures (37 -> 9, 32 -> 11) kept the test's own instructions or a dead
+  reload: they are diagnostics of where a use or a rotation step is missing, not candidates. Variants with exception
+  states inside `S` never fold. Count instructions before reading a figure.
+- **`noalias` on one callee declaration at a time, as a probe** for a missing callee body (`byte-matching.md`, 'Callees the
+  compiler can see'): the callees come from the port's listing, each declaration gets the attribute in place, the file is
+  restored. Half a second a declaration; 80 declarations over twelve ports, 76 inert, none a gain.
 - **`__restrict` on each pointer local, as a sweep**: every existing pointer local, then an added restricted local in front
   of each statement that reads through a pointer, four greedy rounds. About 1,600 compiles in 3 minutes over 66 ports. The
   tool cannot know whether the promise is true: read the function for each hit.
@@ -285,6 +294,12 @@ object). The alternatives are structures read from the image, not expression spe
 - **Score a window when one block is left**, and first compile the statement alone (`byte-matching.md`, 'Cut the function
   down to the block that is left'): if the block is then right, no template of that statement can help, and the marks
   belong in the code in front of it.
+- **Walk by a ROLE SIGNATURE when the residue is roles.** Print beside each text's figure the register of each named role
+  (`this`, the three or four long-lived values, the instruction count) and sort a grid by signature first: 720 texts of one
+  port had three signatures. Accept a step that is worse in raw lines when the signature or the register-blind count is
+  right: one port closed over five changes as 64 -> 127 -> 100 -> 40 -> 0. Try the edits alone, then in pairs from the
+  best text (one pair of 78 gave 0). The first experiment that paid on the next port was REMOVING things from the failing
+  region (the call, then each of its arguments) to see which one changed the signature.
 - **Let the wrapped sites include `int` locals and every prefix of a member chain**, not only members and pointers: one
   match needed the select on an `int` loop variable and had been missed by the narrower sweep. A site that lowers the
   figure without closing is a place: permute the statements round it next (8 -> 4 -> 0).
@@ -408,6 +423,9 @@ object). The alternatives are structures read from the image, not expression spe
   | the port rewritten through the unreferenced out-of-line copies in front of it | 12 scanned, 6 rewritten | 0 (the same code, or worse) |
   | orders of six member statements of one block (760 texts) | 1 | the block exact, the port closer |
   | spellings of one statement scored by a per-site signature (about 230) | 1 | 0: the matched sibling already had the text |
+  | one statement in both arms of a test against a constant new to the function, every statement by every identifier | 8 | 0 beyond the one that suggested it (two diagnostics) |
+  | `noalias` on each callee declaration, singly | 12 | 0 (76 of 80 inert, 4 worse) |
+  | naming or unnaming the accessor's pointer at each of two lookups, by accessor, check and store forms (about 1,300 texts) | 1 | 0 (one text with every register right and one store moved) |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
   reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on
@@ -418,6 +436,10 @@ object). The alternatives are structures read from the image, not expression spe
   while the masked one rose. Require the image's instruction count and an unchanged or lower masked figure, then read.
 - **Build candidates outside the source tree.** A killed search left its temporary source beside the real ones, where
   the next full build would have picked it up.
+- **A variant runner leaves the last variant's object behind.** The source is restored, the object in the build directory
+  is not: rebuild before the full comparison, and do not rely on timestamps to do it.
+- **After scripted replacements, look at the first load of each changed variable.** A replace of `p.x` by `x` turned a
+  constructor into `x = x`; the compiler then dropped every use without a word and read the cell unset.
 - **Re-measure the baseline when a whole log is errors.** A changed shell environment made every compile of one sweep fail;
   such a log says nothing about the forms. Do not suspend a sweep that holds the compiler lock either: every other tool
   then waits.
