@@ -252,6 +252,18 @@ object). The alternatives are structures read from the image, not expression spe
   thunk table; a second measures whole merged texts out of tree. Put each near, lower-addressed callee's REAL body in
   front, one compile each. Never substitute empty bodies: that sweep made every port worse and shorter and measured
   nothing (`byte-matching.md`, 'Callees the compiler can see').
+- **Sweep parameter TYPES in a cookie function.** Each parameter as a pointer or an `int`, all masks (32 for five
+  parameters), casts at the uses. Only the types move the shadows and the scratch cycle, so the right mask stands out at
+  once (`vc8-regalloc.md`, 'The rotation is a strict cycle over UNNAMED temporaries'). The mask is a reading of the
+  original's types: confirm it by what the callees do with each value.
+- **Sweep the fence.** Write each subset of up to three zeroed members of a constructor through a pointer to the member.
+  The member common to all the subsets that hit has a class type (`byte-matching.md`, 'A store through an address is a
+  fence'); then write the class and drop the pointers.
+- **Sweep first references for a reload pair.** Initialise each local at its declaration, at the top of the block and at the
+  top of the function, singly. A dead initialiser leaves no code, so the instruction count must not change; when it does
+  (a kept float store), discard the text.
+- **Cross a context with a spelling.** A callee's body, a header or a type that is inert on the tuned text goes into the grid
+  again beside the natural text: one match needed both; the body alone was inert and the text alone was worse than the tree.
 - **Print a site signature on every line of a sweep.** One letter per site (the site's instructions equal the image's)
   or a dot, plus a short hash of each wrong site's code. The figure alone hides which sites a change moves; the
   signature shows at once the sites that NO variant moves, which are structure and not a dial, and the sites that are
@@ -457,6 +469,12 @@ object). The alternatives are structures read from the image, not expression spe
   | single changes of a whole-function template (216), then term orders, two-dial grids and an anneal, with a callee's body in view (about 3,500 texts) | 1 | 261 -> 84 by one change (a by-value inline parameter to a `const` reference); three sites never moved |
   | zero stores to an `extern` at each block of a loop, singly and in pairs, with a non-zero control | 1 | a diagnostic: the image's allocation exactly with two; no source |
   | factor flips and casts of the products of one row (96 forms) | 1 | 3 codes, all of them term placements: not a dimension |
+  | parameter type masks (pointer or `int`) in a cookie function | 2 | 2: one mask each (32 -> 0; with a second change, 76 -> 0) |
+  | subsets of up to three member stores through a pointer | 2 constructors of one class | 2 (2 -> 0, 10 -> 0): one member in every hit |
+  | returned expression by loop body by callee body in view (48 texts) | 1 | 37 -> 0; the matched twin lost its device |
+  | dead initialisers against a reload pair | 3 | 1 match (10 -> 0), 1 closer (33 -> 31), 1 inert (x87) |
+  | exits, copy variables, test spellings and dead locals against an x87 reload list (about 1,300 texts) | 1 | 0: the list never moved |
+  | structure read from the listing, on functions ported for the first time | 14 | 14 matches, no device kept |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
   reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on
