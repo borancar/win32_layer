@@ -166,7 +166,7 @@ Read the file for the stage you are in.
 | Typing the structs a matched port still reaches by raw offset, without losing a match (method, pitfalls, field naming) | `docs/typing-structs.md` |
 | Register allocation, per compiler | `docs/vc6-regalloc.md`, `docs/vc8-regalloc.md` |
 | Which operand of a commutative operation VC8 loads first: the back end's sort key, read from the compiler itself, and how to dump it (also the method for any other internal-bookkeeping residue: the vendor's public symbols, decompiling by name, the compiler under gdb) | `docs/vc8-operand-order.md`, scripts in `tools/` |
-| Four more VC8 back-end decisions read the same way: where the scratch-register rotation is decided and what takes a step (dead arms, named values), the instruction scheduler's priority and cycle simulation, the late merge of two arms' common head (and the two-`if` form that escapes it), the global allocator's live-range split over regions of blocks (colouring order, who writes a block's used registers); and proving or refuting that a residue is ONE decision by forcing a verdict, a tuple or one bit of allocator state under gdb | `docs/vc8-backend-passes.md`, `tools/c2-tuples.py` |
+| Four more VC8 back-end decisions read the same way: where the scratch-register rotation is decided and what takes a step (dead arms, named values), the instruction scheduler's priority and cycle simulation, the late merge of two arms' common head (and the two-`if` form that escapes it), the global allocator's live-range split over regions of blocks (the colouring order key computed per block and predictable, rounds and the split trigger, register preference, split bits, predecessor order, who writes a block's used registers, a non-dominating copy as a second candidate); and proving or refuting that a residue is ONE decision by forcing a verdict, a tuple, one bit of allocator state or an order key under gdb | `docs/vc8-backend-passes.md`, `tools/c2-tuples.py`, `tools/c2-keys.py`, `tools/c2-regions.py` |
 | An unattended rewrite search over the unmatched functions (the loop, the safety properties, the rules with their value-preservation conditions, what it does not find) | `docs/rewrite-search.md` |
 | Linking every matched object with the original linker as a check (which copy wins, wrong call targets), and regrouping the sources into the original translation units (gates, blocked moves) | `docs/translation-units.md` |
 
@@ -217,7 +217,13 @@ instruction pattern. The register notes are `docs/vc6-regalloc.md` and
    for a source form. For scratch registers one step off, first read how
    every matched caller of the same callee spells the site, then test the
    two other readings of section 1 there (a pick in an arm deleted later;
-   two named values in front) before any codeless device. Force a CONCLUSION the same way before searching for
+   two named values in front) before any codeless device. For two values
+   that exchanged callee-saved registers in a long function, sum the
+   colouring keys per block and force them under gdb first: the window of
+   key relations that gives the image is the target, and a source idea is
+   checked against it before it is compiled. For hash classes of member
+   reads, count the entries between the addresses instead of toggling
+   parentheses. Force a CONCLUSION the same way before searching for
    its source: a cause reached by elimination inside one routine was wrong
    once, and the forced run showed it in minutes. Read the entries tagged for your compiler
    first; if none fits, try the other compilers' entries as hypotheses. When
@@ -260,6 +266,6 @@ instruction pattern. The register notes are `docs/vc6-regalloc.md` and
 | Reference build | `ArmyMen2/Makefile`, target `hybrid` (`HYBRID_*` variables) |
 | ArmyMen2 policy and findings | `ArmyMen2/CLAUDE.md`, `docs/`, `STATUS.md` |
 | Commandos | `https://github.com/retro-foundry-games/CommandosBEL` (`game/` is the extracted GOG 1.1, build 23145) |
-| Scripts that are not tied to one game (`pe-pdb-key.py`, `pdb-publics.py`, `c2-dump.py`, `c2-sortview.py`, `c2-tuples.py`) | `tools/`, described in `docs/vc8-operand-order.md` and `docs/vc8-backend-passes.md` |
+| Scripts that are not tied to one game (`pe-pdb-key.py`, `pdb-publics.py`, `c2-dump.py`, `c2-sortview.py`, `c2-hashgaps.py`, `c2-tuples.py`, `c2-keys.py`, `c2-regions.py`) | `tools/`, described in `docs/vc8-operand-order.md` and `docs/vc8-backend-passes.md` |
 | Changes to this skill | `CHANGELOG.md` |
 | How to contribute | `CONTRIBUTING.md` |

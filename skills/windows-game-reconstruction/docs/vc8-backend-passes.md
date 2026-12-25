@@ -25,8 +25,14 @@ wrong cause, a second forced experiment refuted that cause, and the pass
 BEHIND the merge gave the source form (two consecutive `if` statements on
 one condition; 15 lines to 0, no device). The global allocator's splitting
 (section 4) took its port from 56 lines to 25 with a text that was not
-applied (a redundant statement); its last line pair is pinned to one state
-of the allocator and has no source yet. The rotation (section 1) has closed
+applied (a redundant statement). Its last line pair has since been read
+down to the allocator's arithmetic: the order key of the colouring loop is
+known exactly and can be predicted per block, the residue is a second
+candidate for one variable (a copy whose definition does not dominate its
+uses) plus a WINDOW of two keys, and forcing the keys into that window
+gives the image byte for byte. No source text lands in the window yet, so
+that port is still open and nothing of section 4 has a match resting on
+it. The rotation (section 1) has closed
 two ports without a device: a dead arm that still takes its picks, and two
 values that were named, not picks. The scheduler explains its residue and
 says what cannot be the cause; its port is open. What
@@ -520,7 +526,51 @@ So a piece border is decided by three things: the registers coloured so far
 in all blocks since the region began, the layout, and the ORDER of a block's
 predecessor list. A rule that fitted every text measured: a block with a
 successor in another region gets the split bit, and a variable that is live
-across that border has its references IN that block sent to memory.
+across that border has its references IN that block sent to memory. That
+was the outside view; the routine's second phase, read since, is more
+exact:
+
+- **A register a block already uses does not keep it out of a region that
+  holds the same register.** Only the union counts. (A mark of register R
+  on a block inside a region that already has R is a no-op: measured.)
+- **Split bits go on the minority side of a join.** For a block B:
+  - some but not all predecessors of B are in B's region: each predecessor
+    OUTSIDE it gets the split bit;
+  - no predecessor is in B's region: B itself gets it and the predecessors
+    are untouched;
+  - successors are handled the same way: a test block with ONE successor in
+    another region marks that successor, not itself.
+- *Consequence, and the exact reason the `else` form below works:* the tests
+  of an `if` chain lose a variable's register only when the join behind the
+  body has SOME predecessors in its own region (the body's end, the airlock)
+  and the tests' false edges are among the others. A block of its own on
+  the false edges takes the tests off the join's predecessor list.
+- *Evidence:* read from the routine; consistent with the marked-block sweep
+  below and with the region dumps of every text measured. *Confidence:* read and measured on one
+  function; no match rests on it.
+
+**The order of a predecessor list is not a source lever.** Read from the
+flow-graph builder and forced:
+
+- A block's predecessors are one arc per entry of its label's
+  branch-reference list, in list order, then the FALL-THROUGH arc last.
+  Measured list order for nested tests: the innermost `if`'s false edge
+  first, then the enclosing tests in source order.
+- **An airlock's arc is always PREPENDED.** So an airlock into a join is its
+  first predecessor whatever the source looks like, and no spelling of the
+  condition in front reorders it.
+- **Whether there is an airlock is forced too.** A candidate that the
+  predecessor's call kills is reloaded at the END of a predecessor with one
+  successor, and in an airlock block when the predecessor has two; the
+  routine has no placement on the join's side. (The liveness-extension test
+  in front of it was read, not traced.)
+- *Evidence:* moving another predecessor to the front under gdb
+  (`C2_PFIRST='<join>:<test block>'`), so that the join takes the tests'
+  region, wrecked the function (855 lines), and so did the one source form
+  that does the same (the redundant `else` on all three nested tests). On
+  that port the image therefore needs the join OUTSIDE the tests' region: a
+  round spent on reordering predecessors was aimed at a state the image
+  does not have. *Confidence:* read and forced; it closes a lead, no match.
 
 **Airlocks.** `Globregs` puts a small block on the edge that leaves a block
 ending in a call, to reload a candidate there (the guard word of statics is
@@ -571,6 +621,36 @@ tested there is read from memory in those tests.
   it; on five further handlers it was neutral; on all handlers it wrecked
   the function. One edge's block moved one join.
 
+- *More on what X can be (three later rounds, about 450 texts, same port):*
+  - `else;`, `else v = v;` on any variable: the result of no `else`. X must
+    be an assignment that survives.
+  - **A variable whose definitions are all the same constant is folded
+    before the colouring, whatever uses it.** A third flag `z` (0 at its
+    declaration, 0 on the edge, 0 in the `else`) leaves nothing; with a tail
+    that tests it, jump threading makes the other constant dead and it folds
+    again. Only a variable whose DIFFERENT constants really meet at a use
+    (the function's result: 0 and 1 at the `return`) keeps equal definitions
+    until the colouring. So in a given function there may be exactly one
+    variable that can carry such a block.
+  - **Any block on the flag-true edge at the join works too; what it holds
+    decides the price.** `if (flag) v = -1;`, `if (flag) result = 0;` and
+    `if (flag) flag = 1;` in front of the next handler each gave the image's
+    block at the last call in a REAL compile (no what-if). The first two
+    cost their own instructions or the entry picks; the third moves the
+    flag's store.
+  - **Two redundant definitions that together cover every path cut the top
+    definition off.** With the `else` arm and the join block both defining
+    the result, the definition at the top reaches only the early exit and
+    becomes a short candidate of its own, coloured early; it is copied to
+    `eax` at the exit and so prefers `eax`, and the entry's scratch picks
+    exchange. Reads of the variable in front of the join do not lengthen
+    it (folded). So at most ONE of two such blocks is a definition.
+  - `__assume`, `__noop`, an empty `__asm { }` block: no tuple, no effect.
+    A label-only `__asm` block is a barrier (worse).
+  - It is also a KEY device ('The order key, exactly', below): it adds a
+    block with references inside the ranges that cross it and lowers their
+    keys. Judge a variant of it by the keys it moves, not only by regions.
+
 **What the redundant `else` really does.** Read from the tuples in front of
 the colouring: without it the flag is constant-propagated (the exit holds
 the constant, the flag is no long candidate). With `else flag = 0;` there
@@ -584,7 +664,8 @@ of the same kind near the function's end undoes it.
 candidate carries an order key beside its priority (`EV` lines print both).
 The loop takes candidates by DESCENDING key: first every candidate with a
 positive key, then those with priority <= 0 are deferred to memory, then
-the negative keys. The key falls with the span of the candidate: on the
+the negative keys. The key falls with the span of the candidate (how it is
+computed is the next entry): on the
 function read, `this` had 530, a parameter 43, a pointer used through two
 handlers 35, a constant 1 used in one block 24, a constant used across ten
 calls -56, across ten further ones -145. A candidate is coloured when its
@@ -598,6 +679,102 @@ more references. Consequences:
   added far away to make a candidate count more lengthens it and moves it
   BEHIND the trigger: a fourth use of a held constant at a handler's end
   extended the constant's register and changed nothing at the split.
+
+**The order key, exactly.** The costing pass (public name `Spillcosts`)
+computes it in front of every round, as a sum over the function's blocks.
+For one block let N = the number of DISTINCT candidates referenced in it
+(every kind counts: variables, enregistered constants even at cost 0, the
+values of statics, the guard word), times the block's weight (1 outside
+loops; loops were not measured):
+
+| the candidate in that block | adds to its key |
+|---|---|
+| is referenced there | + (the sum of its reference costs in the block) x N |
+| is live through it without a reference | - N |
+| already has a register | nothing |
+
+A reference costs 2 for a use or a definition of a variable and 0 or 1 for
+an immediate. The enter-loads and exit-stores of a piece lower its
+PRIORITY, not its key. The list is sorted by descending key; ties go by
+another field of the candidate that was not identified.
+
+- *Evidence:* with the per-block trace (`C2_SC=1`, `SB` lines) summed by
+  `tools/c2-keys.py`, every key the colouring loop printed on the function
+  read was reproduced EXACTLY. Two worked cases: a copy variable with one
+  definition block (+6), eight use blocks (+4 each) and the blocks it crosses
+  (-80) has -42; a small constant referenced in two blocks (+2, +5) and
+  live through 24 others (-63) has -56. *Confidence:* exact on one function
+  of about 180 blocks without loops; no match rests on it.
+- So the key is not 'about 8 times the priority minus the span', which is
+  what the events suggest and what one round worked from. A crossed block
+  costs its N: a busy block (a call with many arguments, a test of three
+  candidates) costs five to eight, an empty edge block one.
+- **What moves a key without moving code** follows from the table:
+  - a block added or removed inside a candidate's live-through stretch: its
+    N, on every candidate that crosses it;
+  - one more candidate referenced in a block (a constant that gets a
+    register, a static's value): +1 on that block's N, so -1 for every
+    candidate crossing it and +cost for every candidate referenced in it;
+  - the form of a condition: `if (flag != 1) m = v;` against `if (!flag) m
+    = v;` gave identical code and a key of -36 against -42 (priority 20
+    against 16). The only spelling found that moved a key with the same
+    code; one measurement.
+- **Predict before compiling.** `c2-keys.py TRACE g<n>` lists the
+  contribution of every block to one key; edit the list by hand for the
+  planned change and read the new key. A compile-and-score takes a tenth of
+  a second and a trace five, so screen wide sweeps by score and trace only
+  the survivors.
+
+**Rounds, and when a bulk split fires.** `POP` lines print every candidate
+as it comes off the worklist.
+
+- The split fires IMMEDIATELY behind the colouring that leaves three or
+  more candidates without a register, not at the end of the list. That
+  colouring is the trigger.
+- Candidates behind the trigger in key order are not looked at in that
+  round. They keep their keys and are coloured in the next round, among
+  the pieces the split made.
+- A block's used set at the first split therefore holds the round-1
+  colourings only: every candidate of the split's affected set is still
+  uncoloured.
+- So one key relation decides two things at once: whether a short
+  candidate is coloured as a WHOLE in round 1 (key above the trigger's) or
+  in round 2 after the pieces with higher keys, and WHICH colouring is the
+  trigger. A text in which a new candidate took the last callee-saved
+  register early made that candidate the trigger; the former trigger was
+  never popped in round 1, the early regions had no such register in their
+  used sets, and the function's first third recoloured (length off by 44).
+- **Nothing takes a register back.** The `UNCOL` event is the handling of
+  the CURRENT candidate when its set is already empty at its turn; it is not
+  an un-colouring and it did not fire once on the function read. Constants
+  go back to immediates only for candidates that are split or affected, that
+  is not yet coloured. 'A constant coloured before the split that later
+  vanishes' does not exist.
+- A what-if at the second split (`C2_MARKN=2`) is possible, but check the
+  trace first: on the port the piece in question triggers the second split
+  itself and is not in its affected set, so nothing there can cut it.
+
+**Which register the chooser takes.** Partly read from the chooser
+(`ChoosePhysReg`), partly from events:
+
+- It builds a cost per register from the candidate's conflicting
+  neighbours: a neighbour with priority 1 or more adds weight to ITS
+  preferred registers, and a register that is a neighbour's ONLY remaining
+  choice gets that neighbour's priority times 100. A candidate therefore
+  avoids the register its long neighbours still need. *(read)*
+- A candidate copied to a physical register prefers it (a result copied to
+  `eax` at the exit takes `eax`). *(read off events)*
+- With both free and no neighbour pressing, a call-crossing dword took `ebp`
+  before `ebx` in every event read; `ebx` came first only when `ebp`, `esi`
+  and `edi` were busy. A byte-sized value needs a byte register and takes
+  `ebx` anywhere; but `bool` or `char` flags as a way to place `ebx`
+  changed 225 to 320 lines on the port. *(observed, not read)*
+- After a split, a piece prefers a register already in its region's used
+  set. *(observed)*
+- *Symptom this explains:* two values hold each other's callee-saved
+  register from some point on, nothing else differs. It is the ORDER in
+  which the two were coloured (their keys, and the round each was coloured
+  in), not a property of either value.
 
 **Who writes a block's used-register set.** Found with a hardware
 watchpoint on one block's set (`C2_USED`, `C2_WADDR`). Three writers only:
@@ -647,9 +824,17 @@ possible sources and no others, and two are closed for a callee-saved R:
     before the colouring).
   - A copy the compiler can tell apart (from another parameter, from an
     opaque call) recolours the whole function (150 to 200 lines).
-  - **Open**, with these untried: the copy as the by-value parameter of an
-    inline that holds only the tests of the stretch; a copy of another
-    integer type of the same size.
+  - Tried since, all unified with the original before the colouring (same
+    code): the copy as a by-value or const-reference parameter of an inline
+    predicate; a copy of another type (`long`, `unsigned`, an enum, a
+    pointer, a cast chain); the variable as the single member of a by-value
+    record parameter. Also closed: the value of a `static` and the pieces of
+    the guard word (the first would keep its load, the second is never
+    coloured at priority 0 over several blocks, and a coloured piece is
+    never folded back into a memory operand).
+  - **Resolved in kind** by the next entry: the user does not vanish. It is
+    a second candidate for the same variable, short enough to be coloured
+    before the trigger.
 
 **The what-if on used sets: the residue as one bit of allocator state.**
 The forced experiment below overwrites a verdict. The same works for
@@ -676,13 +861,114 @@ and let the compiler run on (`C2_MARK='<block>:<register>'`).
   close each by the compiler's own code before sweeping source forms. On
   this port two of the three were closed that way in two rounds, after
   about 150 swept texts, many of them aimed at a writer that cannot exist.
+- **Mark the image's stretch, not only single blocks.** The register
+  marked over exactly the blocks where the image holds a variable in it
+  says more than a single-block hit: on the port it showed that the late
+  stretch is a candidate of its own, coloured BEFORE the first split
+  ('A copy whose definition does not dominate its uses', below). A mark
+  over a range that stops one block short of the single-block hit was
+  neutral: the region rule decides, not the count of marked blocks.
+- **Ask what could own the bit in round 1.** Only candidates already
+  coloured are in a used set at the first split. List the round-1
+  candidates that cross the marked block: if the only one takes another
+  register in the image too, no state of the present candidates gives the
+  bit, and the text lacks a candidate.
 - A marked run is evidence, never a result (the rules of the forced
   experiment apply).
+
+**A copy whose definition does not dominate its uses is a separate
+candidate.**
+
+- *Symptom:* the image holds a variable (often a parameter) in register R
+  over one late stretch of a long function, loads it there from its home
+  beside the stretch's first test, and reads the HOME again at a later use
+  (`mov r,[home]; push r` at the last call where ours pushes R). In the
+  trace our variable is one long candidate whose late piece runs to the
+  end. The what-if that names it: R marked at the first split over exactly
+  the blocks where the image holds the variable in R gives the image
+  (starting one block earlier too); starting one block later wrecks it
+  (217 lines).
+- *What does not make a second candidate:* a copy whose definitions cover
+  every path (`int m = v;` anywhere, `m` assigned in both arms of an
+  earlier `if`, at the top and on the false edges, at the top and in a
+  body) is folded by the optimizer; a copy between two candidates of which
+  one has a single dominating definition is merged at the start of the
+  colouring (`SubsumeGlobregs`). In a grid of 256 second-stage copies of two
+  variables every plain copy coalesced back to the base text.
+- *Source form:* `int m; if (!flag) m = v;` at the head of the stretch, the
+  stretch's tests reading `m` under the same `!flag`, the later use still
+  reading `v`. The conditional definition leaves no branch (the load is
+  hoisted into the test block). Every read of `m` must stay behind the
+  condition that defined it: an unguarded read is a read of an unset
+  variable.
+- *Evidence:* one port. The text has the image's length and instruction
+  stream throughout, the home read at the last call included; left is one
+  exchange of two callee-saved registers between `m` and a flag (24
+  bytes). With one key forced ('The what-if on keys', below) the same text
+  gives the image byte for byte. Moving the definition (into an `else` arm,
+  in front of a static's initialiser, behind the next handler) changed the
+  code; of the 64 choices of which uses read `m` and which `v`, two score.
+- *Confidence:* the mechanism is measured three ways (trace, used-set
+  what-if, forced key). NO MATCH rests on it, the port still carries the
+  redundant `else`, and as written the statement is placed for its effect
+  on the allocator. What it stands for in the original is open: something
+  that gave the late stretch its own copy of the variable on the paths
+  that reach it.
+
+**The what-if on keys: find the window before searching source.** With the
+order key exact, the residue can be forced one level lower than a used
+set: `C2_SC=1 C2_KEYADJ='<g>:<delta>;...'` adds to a candidate's key during
+the first costing pass and lets the compiler run on.
+
+| forced on the copy text (trigger = the small constant that takes the last register; `m` = the copy) | object against the image |
+|---|---|
+| trigger +15 or more (above `m`) | identical |
+| trigger +14 (a tie with `m`) | 24 bytes: `m` still first |
+| `m` -15 or lower, trigger unchanged | 515 bytes, length off |
+| trigger +3 with `m` -12; +4/-11; +5/-10; +6/-9 | identical |
+| trigger +2 with `m` -13; +1 with -14 | fails |
+
+- The round before had inferred its target from events alone ('`m` needs a
+  key below the trigger's') and swept 200 texts at it. Half of it was
+  wrong: `m` lowered alone is far worse, because a late piece with a key
+  just under the floor then takes the register in round 2. The window is
+  `key(trigger) > key(m)` AND `key(m) >= floor`, here the trigger up by at
+  least 3 and `m` down by at most 12.
+- **Force the keys first; it costs ten runs.** It turns 'two registers
+  exchanged' into two integers, says which of them may move and how far,
+  and gives every later source idea a prediction to be checked against
+  (`c2-keys.py`) before it is compiled.
+- Why it works (from the loop and the chooser): popped before the trigger,
+  `m` is coloured in round 1 and avoids the one register every long
+  neighbour still needs; popped behind it, `m` waits, the flag's late piece
+  (higher key) takes the other register in round 2 and `m` gets the one
+  the image has.
+- What was NOT found: a codeless source change that raises the trigger's
+  key by 3. Its range and the N of the blocks it crosses come from
+  instructions the image fixes. Open.
+- A forced-key object is evidence, never a result.
 
 **Not the cause, same pieces** (one port): the body behind the tests, even
 removed; the spelling of a call in the tests; one `&&` chain against nested
 `if`s (identical code); a named pointer; a member-wise copy; a both-arms
-test that is folded before the colouring.
+test that is folded before the colouring. From later rounds: the statics
+as `const`, `unsigned`, `long` or class-typed, their initialisers through
+an inline wrapper, a static's value read into a named local; the result
+set at the head of every handler; the sibling functions' tail (`if (!flag)
+call = 1; if (call) Base();`), identical code; which spelling compares
+against -1 (`m + 1 != 0`, `~m`, an unsigned compare, a named constant:
+folded early or real code, 248 texts).
+
+**Two facts about the source that the image gives for free**, worth
+reading before any of the above:
+
+- **Function statics that lie contiguously in declaration order under ONE
+  guard word, its bits running straight through, were all declared in this
+  function's body.** An inline helper's statics have their own guard word.
+  That rules out 'the late handlers were an inline function' in one look.
+- **A temporary spilled into a dead PARAMETER home says the parameters are
+  separate scalars.** With the same parameters as one by-value record the
+  stack layout is the same but the temporary gets a cell of its own.
 
 **Working it.** `C2_MODE=split`:
 
@@ -700,7 +986,11 @@ test that is folded before the colouring.
 4. When the pieces differ at one border, find the block and register whose
    mark gives the image (`C2_MARK`, above), and which writer could have set
    it.
-5. Only then edit, and edit STRUCTURE: what adds, removes or reorders a
+5. When two values have exchanged registers, or a mark over a whole stretch
+   gives the image: read the `POP` order round the trigger, sum the keys
+   (`C2_SC=1`, `c2-keys.py`), and force them (`C2_KEYADJ`) until the object
+   is the image. Write the window down as inequalities between named keys.
+6. Only then edit, and edit STRUCTURE: what adds, removes or reorders a
    predecessor of the join, or gives the tests a successor of their own.
    Statement-level devices in front of statements do not reach this (a
    blind sweep of such devices over the same function had found nothing: it
@@ -778,12 +1068,24 @@ Rules for the method:
 - State can be forced like a verdict: one bit of a block's used-register
   set at the first bulk split (section 4, 'The what-if on used sets'), with
   a sweep over every block to map where the bit acts.
+- A predecessor list can be forced (`C2_PFIRST`) and so can an order key
+  (`C2_KEYADJ`, section 4). The key what-if is the cheapest of all: no
+  sweep over blocks, two integers, and it returns a window instead of a
+  yes or no.
+- **A target inferred from a trace is a hypothesis until it is forced.**
+  'This candidate must come behind that one' was read off the events,
+  swept at with 200 texts, and was half wrong; ten forced runs gave the
+  real window.
 - **Make sure the forced run measured a fresh object.** Delete the object
   before every run and fail when none was written. Two traps met: a
   wrapper that changed directory and was given a RELATIVE text path
   compiled the stale copy in the work directory; and an output filter
   that closed the pipe early (`head` with a count of 0) killed the compile,
   so the diff ran on the previous run's object and reported its figure.
+  And the reverse: a what-if wrapper that writes the object and listing
+  under the text's own name leaves a FORCED listing where the plain
+  compile's was; recompile plainly before reading the port's listing
+  again (a forced listing was once read as the port's).
 - The same works for any pass with a testable verdict: a comparison's
   result, a priority, a chosen register. Find the instruction behind the
   call that returns the verdict, set the register there.
@@ -808,6 +1110,11 @@ Rules for the method:
 | `insert` | `CAND n` per tuple of opcode `C2_FORCE_OP` in function `C2_FN`; with `C2_NTH=n` (and `C2_BACK`, `C2_PRAGMA`) links a marker tuple in front of it, `INSERTED` | the forced experiment, a tuple forced in |
 | `split` | `EV` per colouring decision (with the order key), `BL` per block of each bulk split (region, used registers, `P=` predecessors, `S=` successors), `NL` per piece of `C2_VAR` at each re-split; `C2_BLOCKS=` adds the tuples of blocks | section 4 |
 | `split` with `C2_MARK='b:r;b:r'` | `MARK` per block: register `r` (4 `ebx`, 6 `ebp`, ...) ORed into block `b`'s used set at the first bulk split of function `C2_FN`; the compile runs on | the what-if of section 4 |
+| `split` with `C2_PFIRST='b:p'` | `PFIRST b<n> P=`: block `p` moved to the front of block `b`'s predecessor list at that split | the what-if on predecessor order |
+| `split` with `C2_MARKN=2` | applies `C2_MARK`, `C2_PFIRST` and `C2_USED` at the second bulk split | a break suspected in round 2 |
+| `split` (always) | `POP g<n> key= pri= refs=` per candidate taken off the worklist; `EV FAIL` when the chooser returned nothing | the loop's order, the trigger, who was never reached in a round |
+| `split` with `C2_SC=1` | `SC n` per costing pass, `SB b<n> N= w= dead=[...] live=[...]` per block | the order key; summed by `tools/c2-keys.py` |
+| `split` with `C2_SC=1 C2_KEYADJ='g:d;g:d'` | `KEYADJ g<n>`: `d` added to the key of candidate `g` (hex number) in the first costing pass | the what-if on keys |
 | `split` with `C2_USED=b`, then `C2_WADDR=<address>` | `US b<n> watch=<address> used=`; in the second run `WW <routine+offset>` per write to that address | who writes a block's used set |
 
 ```
@@ -846,6 +1153,19 @@ The watched address is reused memory: read the `WW` lines from the last
 allocation of the set inside function `C2_FN` on. Give `C2_FN` with
 `C2_MARK`, or the mark is applied in every function large enough.
 
+Two readers for a split trace: `tools/c2-regions.py TRACE [k]` prints each
+region of the k-th bulk split with its blocks and the registers it has
+used and still has free; `tools/c2-keys.py TRACE [g<n> ...]` recomputes
+the order keys from the `SB` lines, for all candidates or with every
+block's contribution for the named ones (`C2_PASS=2` for the round behind
+the first split). Checks: `c2-keys.py` must print, for a candidate that is
+coloured in round 1, the same key as its `EV` line (a difference means the
+candidate lists or the referenced flag moved in another build); a
+`KEYADJ` line must be followed by an `EV` line of that candidate with the
+shifted key; and a `C2_KEYADJ` of 0 must write the plain compile's object.
+Candidate numbers are per run and per text: take them from the same
+text's unforced trace.
+
 ## Limits and open points
 
 - One build, one flag set.
@@ -859,10 +1179,23 @@ allocation of the set inside function `C2_FN` on. Give `C2_FN` with
   image and from a register in ours. Pinned since to one bit (the last
   callee-saved register in the used set of one of four blocks at the first
   split), with two of its three possible writers closed by the compiler's
-  code; left is a copy web that vanishes after colouring (section 4). No
-  source form found in about 150 texts.
-- The order key of the colouring loop was read off one function's events;
-  how it is computed from span and references was not read.
+  code. Since resolved in kind: not a copy that vanishes but a second
+  candidate for the variable, coloured in round 1 (section 4); with it the
+  residue is a window of two order keys.
+- The order key of the colouring loop is exact on one function without
+  loops (section 4, 'The order key, exactly'). Not read: the block weight
+  inside loops, the tie-break field, how priorities are computed, and the
+  floor piece that takes the register when the copy's key is forced too
+  low (seen in the trace, not identified).
+- The chooser's preference among free callee-saved registers was read in
+  part and otherwise observed on one function.
+- Open on that port, restated: a codeless source change that raises one
+  small constant's key by 3 (or whatever the original had that put the two
+  keys in the window), and the natural construct behind the two statements
+  that are placed for their allocator effect (the redundant `else`, the
+  conditional copy). Leads not worked: one construct at that source point
+  that explains both; a form of the copy's condition that lowers its
+  priority the way `!= 1` raised it.
 - The survey's causes for the vtable-load, merged-arm and copy cases were
   read off the allocation context, not confirmed one by one.
 - The scheduler's bonus for flag setters and the handling of blocks cut at

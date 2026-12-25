@@ -21,10 +21,14 @@
 #                       SEL cyc=<cycle> n=<node> op=<opcode> seq=<n> prio=<x> dyn=<x> early=<cycle> unit=<n> -> <verdict>
 #                     early: the first cycle the node may go in; verdict ffff: not taken in this cycle
 #          split      the global allocator's live-range splitting:
-#                       EV <COLOR reg|SPILLDEFER|DEFER|UNCOL> g<n> key=<n> pri=<n> refs=<n> c<a>..c<b> <home>
+#                       EV <COLOR reg|SPILLDEFER|DEFER|UNCOL|FAIL> g<n> key=<n> pri=<n> refs=<n> c<a>..c<b> <home>
 #                          every decision of the colouring loop; a globreg is located by the number of calls
 #                          in front of its first and last reference and by its home variable; key is what
-#                          the loop is ordered by (descending)
+#                          the loop is ordered by (descending). UNCOL: the candidate's register set was
+#                          already empty at its turn (nothing is ever taken back from a coloured one).
+#                          FAIL: the chooser was entered and returned no register
+#                       POP g<n> key=<n> pri=<n> refs=<n>                    every candidate as it comes off the
+#                          worklist: the order of the loop, and who was never reached in a round
 #                       BL affected=<globregs> all=<registers>              one per bulk split, then per block:
 #                       BL b<n> c<calls> reg=<region> used=<registers> P=<predecessor blocks> S=<successor blocks>
 #                       NL <n> g<n> b<n>/c<calls>:<flags> ...                with C2_VAR=<home variable, as the listing
@@ -34,6 +38,18 @@
 #                     C2_MARK='175:4;136:4' the what-if: at the first bulk split of function C2_FN, ORs register
 #                          4 (ebx) into the used-register set of block 175 (and of 136), prints MARK, and lets
 #                          the compiler run on: compare the object it writes
+#                     C2_PFIRST='133:124' the same for a predecessor list: moves block 124 to the front of block
+#                          133's predecessors at that split, prints PFIRST with the new list
+#                     C2_MARKN=2 applies C2_MARK, C2_PFIRST and C2_USED at the second bulk split instead
+#                     C2_SC=1 the costing pass that computes the order keys:
+#                       SC <n> class=<c>                                    one per run of the pass
+#                       SB b<n> N=<n> w=<weight> dead=[g<n>:<cost><flags> ...] live=[...]   one per block
+#                          N: distinct candidates referenced in the block; first list: candidates that end in
+#                          the block, second: those live out of it; cost: the candidate's reference costs
+#                          there; flags r referenced, A already has a register. c2-keys.py sums them
+#                     C2_KEYADJ='9:15;1c:-9' the what-if on keys: adds 15 to the key of globreg g9 and -9 to
+#                          g1c's (numbers in hex, as EV prints them) during the first costing pass of
+#                          function C2_FN, prints KEYADJ. Needs C2_SC=1
 #                     C2_USED=175 prints, at the first bulk split, US b175 watch=<address> used=<registers>;
 #                          a second run with C2_WADDR=<that address> prints WW <routine+offset> for every write
 #                          to it (who puts a register into the block's set, and when). The cell is reused
@@ -288,11 +304,18 @@ def ev(tag):
         pri = u32(g + 0x40); pri -= (1 << 32) if pri >> 31 else 0
         key = u32(g + 0xc); key -= (1 << 32) if key >> 31 else 0
         s = 'g%x key=%d pri=%d refs=%d %s %s' % (u32(g + 0x1c), key, pri, len(refs), 'c%d..c%d' % (refs[0], refs[-1]) if refs else '-', home)
-        if tag == 'COLOR': last_ev[0] = s
+        if tag == 'COLOR':
+            if last_ev[0]: print('EV FAIL %s' % last_ev[0])
+            last_ev[0] = s
         else: print('EV %s %s' % (tag, s))
     return f
+def pop():
+    g = reg('ebp'); pri = u32(g + 0x40); pri -= (1 << 32) if pri >> 31 else 0
+    key = u32(g + 0xc); key -= (1 << 32) if key >> 31 else 0
+    print('POP g%x key=%d pri=%d refs=%d' % (u32(g + 0x1c), key, pri, u32(g + 0x24)))
 def regions():
     sp = reg('esp'); BI = blockindex(); C = {}
+    if last_ev[0]: print('EV FAIL %s' % last_ev[0]); last_ev[0] = None
     for t, calls, S in walk(): C[t] = calls
     print('BL affected=%s all=%s' % (','.join('g%x' % x for x in bitset(u32(sp + 0x30))), regset(u32(sp + 0x34))))
     want_b = (os.environ.get('C2_BLOCKS') or '').split(',')
@@ -325,10 +348,11 @@ def newranges():
             print('NL %d g%x %s' % (nl_n[0], u32(g + 0x1c), ' '.join(out)))
         g = u32(g + 0x14)
 # the used-register set is a sparse bit vector: block+0x54 -> head -> nodes (+0 base, +4 and +8 bits, +0xc next)
-first_split = [0]
+split_fn = [0]; split_n = [0]
 def whatif():
-    if first_split[0] == fn[0]: return
-    first_split[0] = fn[0]
+    if split_fn[0] != fn[0]: split_fn[0] = fn[0]; split_n[0] = 0
+    split_n[0] += 1
+    if split_n[0] != int(os.environ.get('C2_MARKN', '1')): return
     B = sorted(blockindex().items(), key=lambda x: x[1])
     for spec in (os.environ.get('C2_MARK') or '').split(';'):
         if not spec: continue
@@ -337,6 +361,16 @@ def whatif():
         if not n: print('MARK b%d: no node for registers 0..31' % bi); continue
         inf.write_memory(n + 4, (u32(n + 4) | 1 << r).to_bytes(4, 'little'))
         print('MARK b%d %s -> used=%s' % (bi, REGS.get(r, r), regset(p)))
+    # predecessor edges: block+8 -> first edge, linked through +4, the predecessor at +8
+    for spec in (os.environ.get('C2_PFIRST') or '').split(';'):
+        if not spec: continue
+        bi, pi = [int(x) for x in spec.split(':')]; b = B[bi][0]; E = chain(u32(b + 8), 4, 64)
+        k = [e for e in E if u32(e + 8) == B[pi][0]]
+        if not k: print('PFIRST b%d: no predecessor %d' % (bi, pi)); continue
+        N = k + [e for e in E if e not in k]
+        inf.write_memory(b + 8, N[0].to_bytes(4, 'little'))
+        for x, y in zip(N, N[1:] + [0]): inf.write_memory(x + 4, y.to_bytes(4, 'little'))
+        print('PFIRST b%d P=%s' % (bi, ','.join(str(dict(B).get(u32(p + 8), -1)) for p in chain(u32(b + 8), 4, 64))))
     for bi in (os.environ.get('C2_USED') or '').split(','):
         if bi:
             p = u32(B[int(bi)][0] + 0x54); n = u32(p)
@@ -352,6 +386,29 @@ class Watch(gdb.Breakpoint):
         print('WW %s value=%x fn=%d stack: %s' % (routine(reg('eip')), u32(int(os.environ['C2_WADDR'], 0)), fn[0],
               ' '.join(routine(u32(sp + 4 * i)) for i in range(4))))
         return False
+# the costing pass: at the per-block point N is in edi, the weight in ebp, the block and its two
+# candidate lists on the stack. candidate: +6 bit 0x10 referenced in this block, +0xc key,
+# +0x10 register record, +0x14 next, +0x18 reference cost in this block, +0x1c number.
+sc_n = [0]
+ADJ = dict((int(x.split(':')[0], 16), int(x.split(':')[1])) for x in (os.environ.get('C2_KEYADJ') or '').split(';') if x)
+def sc_entry():
+    sc_n[0] += 1
+    print('SC %d class=%d' % (sc_n[0], u32(reg('esp') + 8)))
+def sc_block():
+    sp = reg('esp'); b = u32(sp + 0x1c); heads = (u32(sp + 0x20), u32(sp + 0x18))
+    def lst(p):
+        R = []
+        for q in chain(p, 0x14, 200):
+            R.append('g%x:%d%s%s' % (u32(q + 0x1c), u32(q + 0x18), 'r' if u8(q + 6) & 0x10 else '', 'A' if u32(q + 0x10) else ''))
+        return ' '.join(R)
+    print('SB b%d N=%d w=%d dead=[%s] live=[%s]' % (blockindex().get(b, -1), reg('edi'), reg('ebp'), lst(heads[0]), lst(heads[1])))
+    if sc_n[0] == 1 and ADJ:
+        for h in heads:
+            for q in chain(h, 0x14, 200):
+                n = u32(q + 0x1c)
+                if n in ADJ:
+                    inf.write_memory(q + 0xc, ((u32(q + 0xc) + ADJ.pop(n)) & 0xffffffff).to_bytes(4, 'little'))
+                    print('KEYADJ g%x' % n)
 def arm_split():
     def setf(): FUNC[0] = reg('edi')
     At(at('InsertAdditionalSplits'), whatif)
@@ -359,6 +416,9 @@ def arm_split():
     At(at('Globregs', 0x1a0), setf)
     for off, tag in ((0x43e, 'SPILLDEFER'), (0x46a, 'DEFER'), (0x485, 'UNCOL'), (0x524, 'COLOR'), (0x536, 'CHOSEN')):
         At(at('Color', off), ev(tag))
+    At(at('Color', 0x401), pop)
+    if os.environ.get('C2_SC'):
+        At(at('Spillcosts'), sc_entry); At(at('Spillcosts', 0x1067), sc_block)
     At(at('InsertAdditionalSplits', 0x2be), regions)
     At(at('NewLiveRanges'), newranges)
 

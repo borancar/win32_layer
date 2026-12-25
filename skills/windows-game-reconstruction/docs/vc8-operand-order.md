@@ -25,6 +25,12 @@ the project's owner rejected ('Devices that move numbering without code'):
 what was kept is the part without padding (66 -> 28). So the rule is
 complete enough to close a port; what it cannot supply is the original's
 symbol and expression population, and padding is not a substitute for it.
+That port was later MATCHED without padding and without a dead local, by
+key arithmetic: the entries between the hashed addresses counted, the
+class-1 slots counted, each residue fixed with one predicted compile
+('Count the entries between the addresses', below). What had stood in for
+the padding was FEWER keys, not more: a pointer copy and product
+parentheses the original did not have.
 A second port was then closed with NO device (4 lines -> 0), by structure
 alone: once symbol keys were understood as reusable slots ('Symbol keys',
 below), a by-value operand of an inline operator put the operands' symbols
@@ -326,6 +332,104 @@ Predicted, then measured.
 
 - NO entry: integer parentheses, a named float copy that is forwarded, a
   pointer alias.
+- NO second-pass node either (classes unchanged, measured on the port that
+  was closed with it): parentheses round a single coefficient or a single
+  vector member; reference, pointer or `double` accessors on the
+  coefficients (first-pass entries only, +1 per read); parentheses round an
+  OUT-OF-LINE call's result; the written order of the terms.
+
+**Count the entries between the addresses.** The class of each member read
+is a key modulo 4, and keys are consecutive, so the DIFFERENCE of two
+classes is the number of second-pass entries between the two addresses,
+modulo 4. That turns a class residue into counting:
+
+1. Dump the hash entries (`C2_MODE=hash`) and list the address entries of
+   the coefficients in key order with the gaps between neighbours:
+   `tools/c2-hashgaps.py file.hsh <base name>`.
+2. From the image's operand order at each site write the class each
+   coefficient needs, and from those the needed gap of each neighbouring
+   pair, modulo 4.
+3. Compare gap by gap. A float parenthesis node is two second-pass
+   entries, so an interval that is off by 2 wants ONE node inside it, and
+   nothing outside that interval has to change.
+4. Pick, per interval, a lever that puts its node there and nowhere else.
+
+- *Symptom:* the coefficients of a row-times-vector expression have the
+  wrong class at every expansion site in the same way; single parentheses
+  fix one and break another; an additive model of levers failed before.
+- *Evidence:* on the port the gaps of a plain text were 22, 34, 9, 11 and
+  the image needed differences 2, 0, 3, 1: three intervals off by 2 each.
+  One node per interval (a parenthesised product in two of them, the scale
+  factor through a one-line inline `double Scale(double a) const { return
+  a * k; }` in the third) gave every class at once. A matched out-of-line
+  twin of the same arithmetic carries the same asymmetry between its two
+  rows, so the original had something on the products of one row that the
+  other had not; what it was is not known (two codeless parentheses stand
+  for it in the match).
+- **A node in a shared inline counts at every expansion.** One parenthesis
+  in a helper expanded eight times cost about 0x30 keys: it fixes classes
+  and moves every later hashed-expression key, including a wrap (below).
+  When only one site needs the node, the helper is the wrong place.
+- **An inline that takes over an operation can LOWER the keys** (the scale
+  helper: 0x1c fewer in front of the shared terms).
+- **The two passes shift differently; use it to move one group and not
+  another.** A parenthesis node moves first-pass keys behind it by 1, and
+  second-pass keys by 1 if it stands behind the expression in program
+  order and by 3 if in front (the table above). A last residue needed one
+  group of classes at -1 with another unchanged: dropping one node moved
+  the first group by -1 and the second by -3, dropping another moved the
+  second by -1 more (-4 = 0 mod 4). Predicted to give 0 lines; it did, in
+  one compile. Three other sets
+  with the same arithmetic also gave 0.
+- *Confidence:* one port matched with it, every step predicted before its
+  compile; the match keeps three codeless parentheses.
+
+**Whether a pointer is used directly decides the pass its addresses are
+found in.** A member read through a COPY of a pointer (`T *q = p;`, a
+`void *` result kept in a second local, a typed local made from a
+parameter) gets its hashed address in the second pass, two entries per
+node. Read through the pointer itself (the callee's result typed and used
+directly, an out parameter typed, a helper taking the parameter) the
+addresses are found in the FIRST pass: one entry per node, and every later
+hashed-expression key moves DOWN (by 0x34 and 0x5c for the two pointers
+measured; the match needed only the first). In the first pass a parenthesis node is +1 on every later
+class. A cast at each use (`((T *)p)->`) gives the same keys as the typed
+pointer.
+
+- *Symptom:* a residue stated as a key window that needs FEWER keys, and
+  untyped or copied pointers in the port's text. Type them first.
+- *Evidence:* one pointer typed and used directly put the wrap between two
+  shared terms exactly where the image has it, with no padding; that text,
+  with the plain form of every helper, had all the image's instructions.
+  Not every copy goes: two element pointers cost 0x1c keys when REMOVED
+  and stayed. *Confidence:* part of the same match.
+
+**Class-1 slots that cost nothing.** When the residue is 'this record's
+field symbol must be the n-th slot of its pool' (the slot question of
+'Working a residue', step 5), count what takes a slot:
+
+| statement | class-1 slots | hash entries |
+|---|---|---|
+| a dead initialised local `int k = 0;` | 1 | none |
+| a USED named constant: `float ground = 0.0f;`, `int id = 0x4f7;` passed where the literal was | 1 | none, same code |
+| a `double` constant local | 1 | +1 second-pass entry (moves classes) |
+| a pointer alias `q = p` | 1 | +1 second-pass entry |
+| a named constant that is a constructor's argument | 3 | |
+
+So the natural device-free way to supply one or two slots is to NAME a
+constant the function uses. The match above took its two slots that way.
+
+**Scattered against whole records, by how the fields are first reached.**
+A local 12-byte point filled by an inline setter for two fields and a
+direct store to the third (`p.SetXY(a, b); p.z = h;`) stays a whole local,
+and its second field, reached only through the inline, becomes a late
+per-field symbol in FRONT of the records declared behind it: their field
+keys move by two slots. Built by a constructor, by assignment from a
+constructed temporary or by a three-argument setter it is scalarised (the
+frame loses the local's bytes); with direct member stores its fields get
+early keys. Read which it was off the frame (whole cells 12 apart against
+scalar cells) before tuning classes. *(one port, six forms tabulated, part
+of the same match)*
 - A parenthesis node also comes from extra parentheses round an inline
   call's result (`x = (p->Get(a, b));`), and a rounding store appears when
   that inline returns `float`; returning `double` there has no store.
@@ -374,8 +478,14 @@ closer than the tuned 28-line text, which had been climbing away from it;
 but the plain text lost the frame (six instructions fewer). So the figure
 in diff lines is not a distance to the solution: write each residue as its
 window, and judge a text by how far its keys are from the window, with the
-frame as a separate constraint. What removes those keys with the frame kept
-was not found: **open**.
+frame as a separate constraint. **Closed since:** what removed the keys
+with the frame kept was a pointer typed and used directly instead of
+through a copy ('Whether a pointer is used directly', above), the plain
+form of each helper, and one inline that took over the scaling; the plain
+text then sat inside the window and the wrap needed no device. The FEWER
+direction was the right one, and each product parenthesis the tuned text
+had collected (about 0x30 keys each through the shared helper) had been
+pushing the port away from it.
 
 ## What it explains, and what it refutes
 
@@ -475,6 +585,13 @@ projection:
   for the last was computed from the dumps before the run (19 to 23 pools)
   and held at every point measured inside it and failed at both points
   below. The two dead-code steps were then rejected, see below.
+- And to zero again without them, as three independent residues written
+  as arithmetic: (1) the gaps between the coefficient addresses for their
+  classes, (2) the slot count in front of one record's field for the
+  corner sites, (3) the first-pass/second-pass shift for the last group of
+  classes. Each was fixed with one compile. Robustness of the result: term
+  orders, the equivalent node sets and two dead ints in place of the two
+  named constants all stay at 0.
 
 ## Devices that move numbering without code
 
@@ -532,6 +649,13 @@ They exist, they are predictable, and they are NOT a default tool.
   it has to be statements. Use `unsigned` arithmetic: with `int` the dead
   chain overflows, which is undefined behaviour in the second build even
   though no code is emitted in the first.
+
+**The padded port was matched later with none of this.** The search
+families above failed because the levers they toggled were not the missing
+ones: the text carried a pointer copy and product parentheses that the
+original lacked, and no toggle removed the copy. When a search over
+natural spellings finds nothing, list what the text has that a plainer
+text would not, and measure the plain text's distance to each window.
 
 **Put it to the owner; do not use it by default.** On the port above the
 owner REJECTED the padding: hundreds of dead statements that exist only to
@@ -603,7 +727,7 @@ recorded is the rule, in our words, and scripts that rebuild the dumps.
 |---|---|---|
 | `sort` | `S op ty=T KEY operand \|\| KEY operand` | every commutative node as it enters the sort, operands in the order before it; `C2_OPS=2a7,2a5` filters opcodes (2a5 add, 2a7 multiply, 291 conversion, 294 parenthesis) |
 | `alloc` | `A symkey exit caller < outer caller`; with `C2_NAMES=1` the symbol's name behind the key | every symbol allocation: which key, and who asked (user variable, temporary, hashed expression). With names, a key that repeats is a freed slot given out again: filter the class-1 exits of the last function and read the line as the order of creation |
-| `hash` | `H symkey op operands` | every hash entry of the global optimizer with its temporary's key |
+| `hash` | `H symkey op operands` | every hash entry of the global optimizer with its temporary's key; `tools/c2-hashgaps.py file.hsh <base>[,<base>]` lists the address entries of one pointer's members per pass, with class and gap |
 
 ```
 python3 tools/pe-pdb-key.py   <vc8>/bin/c2.dll            # the symbol-server path
@@ -661,22 +785,23 @@ the project.
   another device there.
 - Of the two ports the rule was first applied to, one is closed (the slot
   rule: a by-value operand of an inline operator, the record touched only
-  through inline members in front of the loop). Still to be found on the
-  other: the source that gives an operand's symbols an early expansion-pool
-  key without changing the frame. The form that closed the first was not
-  tried there on the corner vectors, nor was the free-slot count in front
-  of the per-field batch read (the residue needs two more class-1 symbols
-  there: a slot question).
+  through inline members in front of the loop). The other is closed too
+  ('Count the entries between the addresses'): the corner question was a
+  slot count, answered by two named constants and an inline two-field
+  setter. Not known there: what the original had on the products of one
+  row (two codeless parentheses stand for it).
 - The order in which freed slots are reused and the exact set of symbols
   freed at the end of an expansion were read off two functions' dumps, not
   from the allocator's code.
 - The slot costs of return conventions and of a by-value vector inline were
   read off one port's dumps. Untried there: further by-value vectors (the
   arrow tips, a 2-D normal), by-value and reference mixes per site.
-- On the port taken to zero with padding: what the original had in place of
-  the padding, that is about twenty pools of symbols allocated before the
-  hashed expressions, and three more symbols in front of the late per-field
-  batch.
+- On the port taken to zero with padding: answered. Not twenty more pools
+  but fewer keys (a pointer used directly, plain helpers), and the slots
+  from named constants.
+- The entries-per-statement figures of 'Class-1 slots that cost nothing'
+  and the pass a pointer's addresses are found in were read off one
+  function's dumps, not from the optimizer's code.
 - The three stretches of hashed-expression keys were read off one function's
   dump; the compare stretch was not characterised beyond its position.
 - Other back-end decisions read the same way (the scratch rotation, the
