@@ -16,7 +16,7 @@ requests: they commit and push straight to `master`.
 | a source shape, method or search that moved a byte match, or one that failed | `docs/byte-matching.md`, in the section for the symptom |
 | another compiler's idea working (or inverting) on yours | the existing entry in `docs/byte-matching.md`: add your tag to its bracket, or one line under it |
 | a register-allocation observation | `docs/vc6-regalloc.md`, `docs/vc8-regalloc.md`, or a new `docs/<tag>-regalloc.md` |
-| a rule read out of the compiler itself (its symbols, a decompile, a dump from the running compiler) | a doc of its own like `docs/vc8-operand-order.md`: the rule in your words, the method, and scripts under `tools/` that rebuild the dumps |
+| a rule read out of the compiler itself (its symbols, a decompile, a dump from the running compiler) | a doc of its own like `docs/vc8-operand-order.md` or `docs/vc8-backend-passes.md`: the rule in your words, the method, and scripts under `tools/` that rebuild the dumps |
 | a loader or platform pitfall | `docs/pitfalls.md`, under the game that found it |
 | a middleware provider and how to wire it | `docs/middleware.md` |
 | a correction to a step in `SKILL.md` | `SKILL.md`, as an instruction, without the backstory |

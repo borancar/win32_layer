@@ -166,6 +166,7 @@ Read the file for the stage you are in.
 | Typing the structs a matched port still reaches by raw offset, without losing a match (method, pitfalls, field naming) | `docs/typing-structs.md` |
 | Register allocation, per compiler | `docs/vc6-regalloc.md`, `docs/vc8-regalloc.md` |
 | Which operand of a commutative operation VC8 loads first: the back end's sort key, read from the compiler itself, and how to dump it (also the method for any other internal-bookkeeping residue: the vendor's public symbols, decompiling by name, the compiler under gdb) | `docs/vc8-operand-order.md`, scripts in `tools/` |
+| Three later VC8 back-end decisions read the same way: where the scratch-register rotation is decided and what takes a step, the instruction scheduler's priority, the late merge of two arms' common head; and proving that a residue is ONE decision by forcing it under gdb | `docs/vc8-backend-passes.md`, `tools/c2-tuples.py` |
 | An unattended rewrite search over the unmatched functions (the loop, the safety properties, the rules with their value-preservation conditions, what it does not find) | `docs/rewrite-search.md` |
 | Linking every matched object with the original linker as a check (which copy wins, wrong call targets), and regrouping the sources into the original translation units (gates, blocked moves) | `docs/translation-units.md` |
 
@@ -207,7 +208,12 @@ instruction pattern. The register notes are `docs/vc6-regalloc.md` and
    `docs/byte-matching.md`** (its symptom index, or grep the instruction
    pattern) before changing the C. If the difference is only which operand
    of a product or sum comes first, go to `docs/vc8-operand-order.md` and
-   dump the keys; do not permute, cast or dial. Read the entries tagged for your compiler
+   dump the keys; do not permute, cast or dial. If it is scratch registers a
+   step off, two instructions of a block exchanged, or a common instruction
+   above a branch against inside the arms, go to
+   `docs/vc8-backend-passes.md`, trace the pass, and for a residue of more
+   than a few lines force the suspected decision under gdb before looking
+   for a source form. Read the entries tagged for your compiler
    first; if none fits, try the other compilers' entries as hypotheses. When
    one of those matches, add your compiler to its tag (`[vc6]` becomes
    `[vc6, vc8]`); when it fails, note that under the entry. When a family of
@@ -229,6 +235,12 @@ instruction pattern. The register notes are `docs/vc6-regalloc.md` and
    clean build, compare the sanitizer's sites with the previous commit's, and
    have a fresh reviewer read the diff against the disassembly (same file,
    'Checking a batch of matching rewrites').
+   Re-measure a figure on its exact text before offering it as a choice: a
+   figure from a report belongs to the cumulative text it was taken on.
+   Padding with dead statements to move the compiler's numbering works and
+   is not yours to choose: report the figure with and without it and ask
+   the owner (`docs/vc8-operand-order.md`, 'Devices that move numbering
+   without code').
 8. **Record every matching idea in `docs/byte-matching.md`, not here:** the
    compiler tag (`[vc6]`, `[vc8]`, `[vc8 rtm]`), the function, the figures
    before and after, and its status. Search the log for a later revert first.
@@ -242,6 +254,6 @@ instruction pattern. The register notes are `docs/vc6-regalloc.md` and
 | Reference build | `ArmyMen2/Makefile`, target `hybrid` (`HYBRID_*` variables) |
 | ArmyMen2 policy and findings | `ArmyMen2/CLAUDE.md`, `docs/`, `STATUS.md` |
 | Commandos | `https://github.com/retro-foundry-games/CommandosBEL` (`game/` is the extracted GOG 1.1, build 23145) |
-| Scripts that are not tied to one game (`pe-pdb-key.py`, `pdb-publics.py`, `c2-dump.py`, `c2-sortview.py`) | `tools/`, described in `docs/vc8-operand-order.md` |
+| Scripts that are not tied to one game (`pe-pdb-key.py`, `pdb-publics.py`, `c2-dump.py`, `c2-sortview.py`, `c2-tuples.py`) | `tools/`, described in `docs/vc8-operand-order.md` and `docs/vc8-backend-passes.md` |
 | Changes to this skill | `CHANGELOG.md` |
 | How to contribute | `CONTRIBUTING.md` |

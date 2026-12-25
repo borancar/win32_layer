@@ -18,10 +18,13 @@ of them. Measured on one build, `c2.dll` 14.00.50727.762 at
 constants.
 
 **Status.** The rule predicted four experiments before they ran and explains
-every recorded law. It has not yet closed a port by itself: on the two ports
-it was applied to, the residue is now stated as inequalities between keys
-(one went 84 -> 66 lines by a predicted change), and what is missing is a
-symbol population, not a spelling.
+every recorded law. On one port it then took the listing from 66 lines to 0
+with every step predicted before its compile ('The numbering of hashed
+expressions'), but the last steps needed padding with dead statements, which
+the project's owner rejected ('Devices that move numbering without code'):
+what was kept is the part without padding (66 -> 28). So the rule is
+complete enough to close a port; what it cannot supply is the original's
+symbol and expression population, and padding is not a substitute for it.
 
 ## The rule
 
@@ -121,6 +124,66 @@ emitted order.**
 - Association is kept. `(a + b) + c` and `a + (b + c)` are different trees;
   only the operands of one node are sorted.
 
+## The numbering of hashed expressions
+
+The second pass compares classes and hashes of the global optimizer's
+temporaries, so their KEYS decide, and the keys are sequence numbers. Read
+off the `hash` dump of one large function:
+
+**Three stretches plus one.** The temporaries of hashed expressions take
+keys from the first free pool behind every other symbol of the function, in
+this order:
+
+1. first pass: one entry per expression node of the whole function, in
+   program order;
+2. one assignment entry per assignment;
+3. the compare entries;
+4. second pass: program order again, now TWO entries per node (the node, and
+   the assignment to its temporary).
+
+The class of a member read `[p + off]` in the emitted order is the key of
+its SECOND-pass `add(p, off)` entry, modulo 4. Hence the arithmetic of one
+float parenthesis node, which the rule above only called 'two more hash
+entries':
+
+| where the parenthesis node stands, in program order | shift of the class of a given member read |
+|---|---|
+| behind the read | +1 (its first-pass entry only) |
+| in front of the read | +3 (first pass, and its second-pass pair) |
+
+Inside the second pass a node shifts only the entries behind it relative to
+the ones in front. A node in an inline counts once per expansion site, each
+site at its own place: a parenthesised product in a helper expanded at three
+sites, two in front of the reads and one behind, moved their classes by 7,
+and one more parenthesis behind them brought them back (+8 = 0 mod 4).
+Predicted, then measured.
+
+- NO entry: integer parentheses, a named float copy that is forwarded, a
+  pointer alias.
+- A parenthesis node also comes from extra parentheses round an inline
+  call's result (`x = (p->Get(a, b));`), and a rounding store appears when
+  that inline returns `float`; returning `double` there has no store.
+
+**Count beats hash.** In `(b * u) + x * a + c` the product under the
+parenthesis node has count + 1, so the sort puts it first at every site,
+whatever the keys. Use this when the inequalities ask for a class
+combination that cannot exist: two operands whose entries are a fixed
+distance apart have classes tied to each other, and no shift separates them.
+Then stop moving classes and change a count.
+
+**Shared subexpressions are leaves hashed by their key.** A common
+subexpression made at an earlier statement enters a later sum as a plain
+temporary: count 1, hash `(key << 6) & 0xffff`. That hash has a period of
+0x400 keys, so of two such temporaries the one with the larger `key &
+0x3ff` goes first, and which that is depends on whether a multiple of 0x400
+lies between the two keys. The ABSOLUTE key therefore matters, not only
+differences and classes: every pool of other symbols allocated in the
+function moves all hashed-expression keys by 32, and the order of two shared
+terms flips when the wrap passes between them. A sign of this case: a
+smaller function of the same shape matches without help, because the wrap
+falls elsewhere there, while the large one has two shared terms exchanged at
+one or two sites and no class or count lever touches them.
+
 ## What it explains, and what it refutes
 
 | older law (`byte-matching.md`, section 13) | what it is |
@@ -173,6 +236,11 @@ emitted order.**
    | a count or depth | a parenthesis node: parentheses, an inline result, a float cast of a computed value; or another association | `sort` |
    | the class (key mod 4) of a hashed address | hash entries in front of its first occurrence: a parenthesis node adds two, a member read several | `hash` |
    | a class-1 key | where the symbol is first referenced; which pool it lands in; whether it is a caller symbol, a parameter or local of an inline expansion, or a late per-field symbol | `alloc` |
+   | the order of two shared subexpressions (plain temporaries) | their keys modulo 0x400: the number of symbol pools allocated in the function ('The numbering of hashed expressions') | `sort`, `alloc` |
+
+   Take the levers in that order: a count decides before any hash, a class
+   before a pool. Write the prediction down before each compile; a step that
+   was not predicted is a coincidence and will not survive the next change.
 
 4. Only then spell it. A dial of dead locals moves class-1 keys only.
 5. If the inequalities ask for keys that no spelling of the port's statements
@@ -202,6 +270,53 @@ projection:
   the operands become the constructor's parameter symbols, in the first
   expansion pool, the range the inequalities asked for (66 -> 52, not
   applied: an invented class, and four instructions missing).
+
+- The same port, continued to zero: a parenthesised product in an inline
+  helper (count, 52 -> 28 with the pair above), three dead locals in an
+  inline expanded last (the late per-field batch moved by three keys, so two
+  records' fields fell in the next pool, -> 11), and 320 dead statements in
+  the same inline (20 pools, the wrap of the shared terms, -> 0). The window
+  for the last was computed from the dumps before the run (19 to 23 pools)
+  and held at every point measured inside it and failed at both points
+  below. The two dead-code steps were then rejected, see below.
+
+## Devices that move numbering without code
+
+They exist, they are predictable, and they are NOT a default tool.
+
+- **Dead locals with expression initialisers in the function:** eight
+  statements take one pool. Classes do not change (dead code leaves no hash
+  entry); class-1 keys behind them and all hashed-expression keys do.
+- **The same inside an inline that is expanded LAST** (called once, in front
+  of the final `return`): its symbols are allocated behind every real
+  expansion and in front of the late per-field batch and the hashed
+  expressions. So it moves those two and nothing else: each local there
+  pushes the per-field batch by one key; statements of the kind `w = w * 3 +
+  1` take one pool per 16. This separates what a dial at the top of the
+  function moves together.
+- One nested expression of that depth overflows the parser's limit (C1026):
+  it has to be statements. Use `unsigned` arithmetic: with `int` the dead
+  chain overflows, which is undefined behaviour in the second build even
+  though no code is emitted in the first.
+
+**Put it to the owner; do not use it by default.** On the port above the
+owner REJECTED the padding: hundreds of dead statements that exist only to
+advance a counter are not reconstructed source, whatever the byte count
+says. Record what the device proved (the residue is absolute numbering: the
+original function allocated that many more symbols before its hashed
+expressions, most likely real expansions or temporaries the port lacks),
+report the figure with and without it, and leave the port at the figure
+without. A few dead locals may be covered by a project's standing rule;
+padding of this size is a separate decision, asked for each time.
+
+**Re-measure a figure before offering it as a choice.** When a device is
+rejected, the fallback offered in its place ('without the padding it is N
+lines') must be measured on exactly that text, from a clean build, before it
+is offered. On this port an intermediate figure taken from the round's
+report did not reproduce once the padding was removed: it had been measured
+on a text that still carried part of the device. A sequence of figures in a
+report describes cumulative texts; no single one is a property of a subset
+of the changes.
 
 ## How it was found
 
@@ -314,3 +429,12 @@ the project.
   gives an operand's symbols an early expansion-pool key without changing
   the frame, and a local record whose fields stay untouched by direct access
   until behind a wrapper's expansion.
+- On the port taken to zero with padding: what the original had in place of
+  the padding, that is about twenty pools of symbols allocated before the
+  hashed expressions, and three more symbols in front of the late per-field
+  batch.
+- The three stretches of hashed-expression keys were read off one function's
+  dump; the compare stretch was not characterised beyond its position.
+- Other back-end decisions read the same way (the scratch rotation, the
+  instruction scheduler, the late head merge) are in
+  `vc8-backend-passes.md`.
