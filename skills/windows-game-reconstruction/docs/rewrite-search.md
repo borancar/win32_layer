@@ -275,6 +275,25 @@ object). The alternatives are structures read from the image, not expression spe
     locals (three ports, and the triples of two more); 26 to 850 codes, all worse, means the lever moves code and the base
     already has its best setting. Do not run the pass again on these shapes; it is worth one run on a NEW port with an
     exchanged reload pair.
+- **Sweep reads through a view of their own type.** For the two-type rule (`vc8-regalloc.md`, 'A cell read through two
+  types'): every member, element and plain-identifier read of a line range is wrapped in a struct view of its own type
+  (`template <class T> struct View { T v; };` and `((View<T> *)&x)->v` behind a macro), singly AND in groups: the same text,
+  the same base object, the same line. About 0.2 s a text.
+  - *Groups are the point.* On the control (the text before a known match of this kind) the hit was BOTH reads of one member
+    in one arm; either alone was inert, which is why single-site wrapping passes had never seen it.
+  - *Limit.* A view of a cell reached through a POINTER (`p->n`) is still merged by the early pass, which works on addresses:
+    the detector sees locals and by-value records only.
+  - *Exhaustion.* Over every remaining parked port, bodies and the inline helpers in front (16 runs, about 2,400 texts):
+    nothing below a base; one helper read moved one line at the wrong instruction count. Run it once on a new port that
+    shows a dead `lea` or one exchanged commutative operation, not again on this population.
+- **Member-by-member orders as a locator.** A block copy rewritten as member assignments in all 24 orders is not the source,
+  but it tells which RELATIVE order of two members an operand order depends on; then look for the accessor that gives that
+  order without moving the loads (24 orders located it, 28 accessor texts closed it, after 340 spellings of the odd
+  operation itself had moved nothing).
+- **Print the frame cells beside the site signature.** For a store's place against an x87 chain: per variant, the diff
+  figure, the site's signature and, from the `/FAs` listing, every frame cell with the symbols packed into it. Variants that
+  flip the site with the cells unchanged isolate the cause (an address taken on a cell mate); an empty inline taking the
+  mate's address is the control and flips it back (`vc8-regalloc.md`, the two-wide clock, item 7).
 - **Stand-alone micros beside the port.** A fifteen-line function that keeps only the construct in question compiles in
   about 30 ms and answers one question per compile (which of two values is reloaded first; which operand a product loads).
   Two rounds settled three rules with some 340 micros where 60,000 texts on the port had moved nothing. Print, per
@@ -497,6 +516,12 @@ object). The alternatives are structures read from the image, not expression spe
   | a both-arms test with a branch in each arm, in each handler block, by condition (about 110 texts) | 1 | one block exact with the plain spelling, raw figure worse; not applied |
   | all sites of an inlined accessor listed from the image, forms crossed on a matched sibling (about 125 texts) | 1 (+1 test bed) | 0 lines gained; a one-member lead refuted |
   | one named record copy of two members; orders of six statements; constructor and call spellings (about 560 texts) | 1 | 31 -> 21 raw with the copy (72 texts, one code), register-blind worse; the orders 0 |
+  | member-wise, user-`operator=` and block-copy forms of one tail (about 3,900 texts), then block copies with the source or the copy modified, by position | 1 | the first 0 (two half-right regimes); the second a match (31 -> 0): every text with the source zeroed in front of the copy's uses |
+  | int, member, unsigned and long views of seven reads (512), then orders of five initialisations (400) | 1 | 116 -> 24: exactly the texts with both reads of one expression through the member view |
+  | operand orders and mirrors of four tests, getters, named sums (about 340); then 24 member orders of one record assignment and 28 accessor texts | 1 | the first 0; the member orders located it and a pair view closed it (24 -> 0) |
+  | the view sweep, singles and groups (about 2,400 texts) | 8 | 0; the control match rediscovered |
+  | dead scratch definitions, 46 conditions by 4 statement ranges; getters, record classes, setters (about 1,500 texts) | 1 | 0: nothing vanishes in that function; the residue located to one scratch value |
+  | block copy against member-wise construction of the locals of one frame cell, scored by site signature and cell listing | 1 | match (2 -> 0) with one block re-derived from the matched sibling |
   | structure read from the listing, on functions ported for the first time | 14 | 14 matches, no device kept |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
