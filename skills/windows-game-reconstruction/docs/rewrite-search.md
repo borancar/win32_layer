@@ -216,6 +216,30 @@ unit: 40 variants took 0.5 to 1 second where 40 separate compiles took 8 to 10. 
 - **No port at all: standalone batches.** For a small function that depends on one small class, put some 300 members with
   different bodies in one unit without the project's headers: about 1,000 bodies a second. It found the body of a dead
   double loop after some 113,000 random ones (`byte-matching.md`, 'Dead empty nested loops are deleted').
+- **A micro bench of ONE site that reproduces the residue line for line.** For a residue of a few instructions at one site,
+  write a generator that turns a list of variants `(tag, text in front, body)` into one small function each, all in one
+  unit, and prints per variant the instructions between two anchors of the site (or only their classes: call, `sub`, x87
+  store, x87 load), with the image's sequence flagged. Copy the STATE of the real function into the frame round the body:
+  the object pointer in a callee-saved register (a call in front, a use behind), the scratch picks in front (one
+  dereference per pick), the same two-arm shape, the callee's signature. Accept the bench only on two controls: the
+  tree's text gives the tree's residue exactly, and a device whose effect on the function is known gives that effect
+  (on one bench: the image's lines with the frame 4 larger). Then about 100 variants take 2 seconds against a second per
+  text on the function, and the text in front can vary what the function fixes: the phase of the scratch cycle, a call
+  in front of the block, whether two arms are alike. Three such benches turned two residues into rules
+  (`vc8-regalloc.md`, 'The rotation is a strict cycle' and 'Identical LEADING instructions of two arms'); neither
+  residue closed. Limits: where the bench differs from the function away from the site (constants pushed as immediates
+  where the function holds them in registers), show that the difference does not move the picks; a text found on the
+  bench is measured again on the function, whole figure and frame size; and keep the variant lists, because the next
+  round's rule is checked against them (one first reading was refuted that way a round later).
+- **Runners for what stands AROUND the text** (option sets, a pragma behind the includes, another compiler build, the
+  file compiled for link-time code generation and linked with the function exported): print raw and register-blind
+  figures and both instruction counts per port and set, and include a set that must change the code. One port's pragma
+  column was void because its file's last `#include` stands behind the function. Result on seven ports:
+  `byte-matching.md`, section 10, 'Flag sweeps'.
+- **Image scans that pick the next text**: the byte pattern of the image's order at the site over all MATCHED functions
+  (their sources are the candidate spellings); every caller of the port's callee (a sibling may show the spelling; a
+  callee with no other caller has none); for each callee whether it is a leaf, which scratch registers it writes and
+  whether it stores (`byte-matching.md`, 'Callees the compiler can see', only leaves).
 ## Template sweeps over structure `[vc8]`
 
 A third kind, run by hand on ONE parked port: a template of the function with a few named holes, each with
@@ -523,6 +547,12 @@ object). The alternatives are structures read from the image, not expression spe
   | dead scratch definitions, 46 conditions by 4 statement ranges; getters, record classes, setters (about 1,500 texts) | 1 | 0: nothing vanishes in that function; the residue located to one scratch value |
   | block copy against member-wise construction of the locals of one frame cell, scored by site signature and cell listing | 1 | match (2 -> 0) with one block re-derived from the matched sibling |
   | structure read from the listing, on functions ported for the first time | 14 | 14 matches, no device kept |
+  | two tests of one member round two stores, by member, condition and reader form; pair copies; orders of four statements (about 4,300 texts) | 1, briefly 2 more | 0: the site line for line with one frame cell too many; not applied |
+  | 60 spellings of a halving and 58 views of the read beside it on a site bench; both-arms tests by placement on the function (about 250 micros, 330 texts) | 1 | 0: the missing pick located at the division's sign; the sign written out gives the registers, one instruction over |
+  | the place of a call's argument-area `sub` in two arms, on a site bench (about 170 micros) | 1 | 0: the rule found (alike arms merge it in front); no asymmetry that leaves no bytes |
+  | a two-load pointer chain against the load in front of it: parameter, getter and copy forms (30 texts, micros) | 1 | 0: a late swap, one code |
+  | 73 option sets, 50 pragma sets, the earlier compiler build, link-time code generation | 7 | 0 on every port; the image holds no `/GL` object |
+  | real bodies of leaf callees in front and behind; automatic inlining off | 7 | 0: one leaf inert, one active and far from the image |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
   reading one function's listing. So run a new dial over the list ONCE, briefly, and spend the rest of the time on

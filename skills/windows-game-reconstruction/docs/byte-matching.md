@@ -291,6 +291,11 @@ This header is the part to read every time. Do not read the file whole.
 | a port written recently, or for the first time, and 10 to 300 lines off (VC8) | 13, 'A freshly ported function' (structure to check first) |
 | the EH state store of a constructor in the middle of its member stores; an argument push that does not rise above a store (VC8) | 13, 'A store through an address is a fence' |
 | a second, equal test of a loop bound that is not folded, the bound loaded once (VC8) | 13, 'Jump threading' (the bound comes out of a `switch` in an inline) |
+| `je; fstp tmp; sub esp,N; fld tmp` in each arm where ours has `sub esp,N` once in front of the test (VC8) | `vc8-regalloc.md`, 'Identical LEADING instructions of two arms' (where the argument-area `sub` goes; arms that were not alike) |
+| one scratch pick missing beside a `cdq`; a both-arms device that puts every line right and makes the frame 4 or 8 larger (VC8) | `vc8-regalloc.md`, 'The rotation is a strict cycle' (`cdq` is never a pick); 'A scratch definition that vanishes' (the shared two-read temporary and its frame cell) |
+| a load of another value between the two loads of `g->m`, the registers equal (VC8) | `vc8-regalloc.md`, last entry (a late swap into a pointer chain) |
+| `/GL`, an option, a pragma or the compiler build suspected behind a short residue (VC8) | 8, 'The Rich header' (product ids of `/GL` objects); 10, 'Flag sweeps' (the inert list) |
+| a tiny function the image calls and ours expands; a callee defined behind its caller; which callees to try with a body (VC8) | 13, 'Callees the compiler can see' (a body behind the caller, only leaves, automatic inlining) |
 | code between two known functions that no list names | 8, 'Functions nothing refers to' |
 | a matched function differs in a linked image; moving functions between source files | `translation-units.md` |
 | driving a headless external agent | 14 |
@@ -314,7 +319,8 @@ functions byte-identical.
 build, `link` 8.00.50727.762), `/O2 /Gy /GR /EHsc` with the default `/GS`, on
 Commandos: Behind Enemy Lines (https://github.com/retro-foundry-games/CommandosBEL).
 A handful of functions need `/GL` and `link /ltcg`
-(section 13). At first the project compiled with the RTM compiler
+(section 13; a harness that reproduces their bytes, not the original's build:
+the image holds no such object, section 8, 'The Rich header'). At first the project compiled with the RTM compiler
 (14.00.50727.42), so every idiom found before the switch to SP1 was found on RTM; the
 first entry of section 1 is what that cost.
 
@@ -504,7 +510,10 @@ Every item raised the count or closed a question when it landed.
   plain `ret` was "a dead end, park at once", and arguments in `edi`/`esi`/`ebx`
   were then filed under the static form too: 0x5f7520 written that way was
   removed. They are `/GL` code and match under `/GL` + `/ltcg` (0x5f7520,
-  0x5f7640, 0x5f7670, 0x4b10b0) *(record)*.
+  0x5f7640, 0x5f7670, 0x4b10b0) *(record)*. **Qualified later**: they match
+  that way, but the image's Rich header holds no `/GL` object (section 8),
+  so that is not how they were built; the file-static form with every
+  caller in the file is the reading left.
 - **"Suspect `/GL`."** `[vc8]` **reverted.** The `eax`-against-`ecx` scratch
   choice at 0x4721d0 (2 bytes; unmoved by `/Ox /O1 /Os /Ot /Ob2 /G6 /G7
   /arch:SSE`) was blamed on whole-program allocation. It was a missing local:
@@ -2322,6 +2331,7 @@ Tells that say what the source was, before any compile:
   at the top (0x5690b0, and its `__fastcall` twin 0x5aa0f0). **held.**
 - `[vc8]` The Rich header gives the major build only; it cannot name the
   service pack. **held.**
+- `[vc8]` **The Rich header does prove whether ANY object went through link-time code generation.** Symptom: register-argument helpers, a scratch register live across a call or a residue nothing moves, and `/GL` as the suspect. Decode the header (every dword between `DanS` and `Rich` XORed with the key behind `Rich`; behind three padding dwords each entry is `product id << 16 | build`, then a use count) and list id, build and count. For this toolchain: 0x6d the C compiler, 0x6e the C++ compiler, 0x7d the assembler, 0x7e alias objects, 0x78 the linker, 0x7c the resource converter, 0x5d and 0x01 imports. An object compiled `/GL` and linked `/ltcg` is counted under 0x71 (C) or 0x72 (C++) instead. Calibrate before reading the image: a test link of your own with one `/GL` object showed `0x72`, that build, count 1. An image with neither id holds no whole-program code at all. Then a function that only a `/GL` harness reproduces has another cause (a file `static` with all its callers in the file is the known one), and `/GL` explains no residue. Measured besides: seven parked ports compiled `/GL` and linked, the function exported so that it keeps its convention, were never better than at plain `/O2` (two equal, five worse, four of them far worse; link-time code generation aligns the frame for a QWORD spill where the image does not). An entry with an OLDER assembler's id and count 1 is one object assembled with another tool: a lead for hand assembly (section 1), not followed. **held** *(one image, one calibration link)*.
 - `[vc8]` Hand assembly shows as a C frame around a body no compiler schedules
   (section 1). Check before transcribing. **held.**
 - `[vc8]` **Functions nothing refers to: find them by coverage, not by
@@ -2551,8 +2561,11 @@ once the binary matches.
   residue is in the source or its declarations: do not repeat these. The one exception seen: a `static inline` helper
   with ONE call site is inlined on another path than an external `inline`, or the same helper with several callers
   (twelve copies of a caller in one file changed the code of all of them); as a sweep, no gain on the ten.
+  Later again, on seven ports with 2 to 66 lines left, each port's tree text with one set at a time: 73 command-line sets and 50 pragma sets, none better on any port. *Options*: `/O1 /Ox /Os /Ot` and the parts of `/O2` singly, `/Ob0 /Ob1`, `/Oy-`, `/Oi-`, `/GF-`, `/Gy-`, `/fp:fast|strict|except|precise`, `/arch:SSE|SSE2`, `/GS-`, `/EHa`, `/EHs`, no EH, `/GR-`, `/G5 /G6 /G7 /GB`, `/J`, `/Zp1 /Zp4`, `/QIfist /QIfdiv /QI0f`, `/Oa /Ow /Op`, `/vd0 /vd2 /vmg`, `/GA /GT /Gs0 /Ge`, `/MT /MD /MTd /LD`, `/D_DEBUG`, `/Zc:forScope- /Zc:wchar_t-`, `/Za`, `/Wp64`, `/hotpatch`, `/openmp`, `/Gm`, `/Z7`, `/Zd`. The same code on all seven: `/Ox /Ot /Ob1 /GF- /Gy- /GR- /EHs /G5 /G6 /G7 /J /Zp4 /Oa /Ow /vd0 /vd2 /MT /MD /MTd /Zc:.. /Gm /Z7`; every other set gives the base figures or far worse ones. `/ZI` is refused together with `/O2`. *Pragmas* behind the last `#include`: `optimize` with `"t"`, `"s"`, `"y"`, `"p"`, `"a"`, `"w"`, `"g"`, `"gty"`, `""`, the same on top of `/O1 /Od /Ox`, `float_control(precise|except)`, `fenv_access`, `fp_contract`, `/fp:fast` with `float_control(precise, on)`, `auto_inline`, `inline_depth`, `inline_recursion`, `check_stack`, `strict_gs_check`, `pack`, `code_seg`, `function()` and `intrinsic()` for the math and string routines, `vtordisp`, `runtime_checks`, `conform`. One of them reached the image's instruction count on one port with 46 lines different and a `sqrt` turned into a call: a count alone is no figure. The RTM compiler: equal on six, worse on one. `<math.h>`'s own float overloads in place of the double routine: inert. Link-time code generation: never better, and excluded for the whole image (section 8, 'The Rich header'). Three cautions for such a runner: a pragma inserted behind the last `#include` never reaches a function that stands in FRONT of that include (one port's column was void; include a set that must change the code); the front end of one compiler build with the back end of another gave unreliable results; and the whole tree at `/Ob1` does not settle the original's inlining level (section 13, 'Callees the compiler can see', automatic inlining). **no effect** *(seven ports)*: do not repeat.
 - **`/GL` as an explanation for scratch-register families.** `[vc8]` **no
   effect.** It explains register arguments and nothing else (section 13).
+  Later excluded for the whole image, register arguments included: no object
+  in it was compiled that way (section 8, 'The Rich header').
 
 - `[vc8]` **New regex transforms over every port still pay** (Commandos round 109C, 1550 ports, seven identical
   at once, 176 closer): `retgoto` (every early `return X;` becomes `{ r = X; goto fin; }` in front of one `return
@@ -2859,11 +2872,19 @@ mostly header-less, so the lever is what else is defined in the unit.
   - *New, open, each on one port*: one scratch value that leaves no
     instruction, in an EH function where no dead definition vanishes
     (`vc8-regalloc.md`, 'A scratch definition that vanishes', where
-    nothing vanishes); a cast temporary's `fstp` kept in place although
-    its cell has an address-taken mate (the two-wide clock, item 7,
-    limits, and 'Identical LEADING instructions of two arms'); a member
-    load in front of a pointer load that is neither an operand order nor
-    the cell rule.
+    nothing vanishes; since located at the sign of a halving, where
+    `cdq` takes no pick, and reproduced line for line by a shared
+    two-read temporary that costs a frame cell the image has no room
+    for); a cast temporary's `fstp` kept in place although its cell has
+    an address-taken mate (the two-wide clock, item 7, limits; since
+    read as the place of the call's argument-area `sub` in two arms that
+    were not alike when it was placed: 'Identical LEADING instructions
+    of two arms'); a member load in front of a pointer load that is
+    neither an operand order nor the cell rule (a late swap into a
+    two-load chain: `vc8-regalloc.md`, last entry). On the seven
+    shortest of the open ports no option, pragma, compiler build or
+    link-time code generation moved a line (section 10, 'Flag sweeps').
+    None of the five rounds behind these readings ended in a match.
   - *What closed three of these in a row* was never a dial: a block copy
     against member-wise construction, a read through a class view, and
     the frame cell listing. Before another dial on a residue of 2 to 30
@@ -2902,6 +2923,9 @@ mostly header-less, so the lever is what else is defined in the unit.
   the stack; a global every caller passes is folded into the callee. Checked
   after linking, per operand, with every address named (`glcheck.py`): 6
   identical, 8 parked. `/GL` objects cannot be compared as COFF.
+  **Qualified later**: held as a harness that reproduces the bytes. The image's
+  Rich header counts no `/GL` object (section 8), so the original cause is another:
+  look for the file-static form first.
 - **Register-argument entries the source cannot express** (other registers
   with a caller-cleaned stack) get a small asm adapter over a C++ body.
   `[vc8]` **number win** *(record)*; not counted as matched.
@@ -6558,8 +6582,9 @@ mostly header-less, so the lever is what else is defined in the unit.
 - `[vc8]` **`fld [p+8]; add eax,8; fld [eax+4]` is a pointer to the
   member** (`float *o = &a->x; *o, o[1]`). *(match)*
 - `[vc8]` **A port belongs in its callee's FILE when the image inlines
-  the callee.** Without `/GL`, VC8 only inlines what is defined earlier
-  in the same translation unit, so a port in a file of its own can only
+  the callee.** VC8 only inlines what is defined in the same translation
+  unit (in front of the caller, or behind it for a small member at `/Ob2`:
+  'Callees the compiler can see', automatic inlining), so a port in a file of its own can only
   CALL a matched callee the image has in line. Scan: for every unmatched
   port, the game callees OUR object calls (relocations) that the image
   function never calls (`E8` targets, thunks followed), with the file
@@ -7097,6 +7122,10 @@ mostly header-less, so the lever is what else is defined in the unit.
   preserves `ecx`. Only a `/GL` unit holding both reproduces it (take
   the leaf's address so it keeps its convention); no pointer cast in a
   plain build does. Check what else `/GL` moves before relying on it.
+  **Qualified later**: no object of that image was compiled `/GL` (section 8,
+  'The Rich header'), so the knowledge came from the leaf's body in the caller's
+  unit ('Callees the compiler can see'); the `/GL` unit is a stand-in. *(reading,
+  not re-measured on that function)*
 - `[vc8]` **The xored cookie pushed in the prologue with NO check call
   at the end is an EH frame, not a buffer** (every EH prologue of a
   `/GS` build has `mov eax,cookie; xor eax,esp; push eax`). A port
@@ -9740,7 +9769,7 @@ Two rounds over parked ports: four matches (236 -> 0, 243 -> 0, 59 -> 0 and 29 -
 
   How to do it:
   - *Only the real body.* Trivial stand-ins (`{ return 0; }`) move most callers by 20 to 100 lines, because the compiler also reads from THEM which scratch registers are left alone: such a figure says nothing, in either direction.
-  - *Only a callee that can have been there*: the same original file, so a nearby and lower address in the image, or a small function emitted far away that was a header inline. Keep it from being expanded (`__declspec(noinline)`, or `#pragma auto_inline(off)` round it) where the image calls it.
+  - *Only a callee that can have been there*: the same original file, so a nearby address in the image, lower OR higher (a body behind the caller counts too: 'A body BEHIND the caller', below), or a small function emitted far away that was a header inline. Keep it from being expanded (`__declspec(noinline)`, or `#pragma auto_inline(off)` round it) where the image calls it.
   - *Try each candidate alone, then all, then all but one.* A tool that lists every direct callee whose body is not in view makes this a few minutes a port.
   - *It is not a cure-all.* On eleven further ports the bodies did nothing on eight (on one of them all 15 subsets of four callees) and did harm on three (18 -> 50 raw, about 260 on the largest). Harm says either that the original did not see that body or that the caller's text is still wrong elsewhere (the record-form entry below): do not keep the move, but repeat it after a structural fix. Moving bodies that stand in front of the caller BEHIND it changed nothing on four ports.
   - *Afterwards* move the one definition, do not leave a copy; then check that the callee itself and the functions of the file it left are still identical (`translation-units.md`).
@@ -9752,10 +9781,15 @@ Two rounds over parked ports: four matches (236 -> 0, 243 -> 0, 59 -> 0 and 29 -
     One store to any global inside the body removes the third fact for every caller, and so does one call from the body to a function without a body. So when a body moves a port, find out WHICH fact did it: add one store to an `extern` to the body, or one call to an unknown function, and compile again. If the old code comes back, the port depends on 'no memory written' alone. **held** *(micro; the test separated the facts on one port)*
   - *An EMPTY body is not a probe for 'body in view'.* Symptom: every port tried is 20 to 500 lines worse with FEWER instructions. A `noinline` body with no effects lets the compiler drop the calls or fold their results, so the caller is another function. This is the rule 'only the real body' at its extreme: the figure says nothing in either direction. **held** *(every port of one round)*
   - *The link thunk table picks the candidates.* In an incremental-link image a function that has NO thunk has internal linkage (this section, 'A helper called WITHOUT the jump-thunk table' and 'A call that bypasses the incremental-link thunk table'), so its body stood in its callers' translation unit, and in front of every caller at a higher address. List each port's direct callees from the IMAGE with thunks followed, and mark the calls whose `E8` does not go through the table: those callees are the ones whose body the original certainly saw. Limit: where a whole region (a statically linked library, say) never calls through the table, the absence of a thunk says nothing; check that the region's other calls use it before reading anything from it. Over thirteen parked ports the scan left one such callee. **held** as a scan *(one port)*
-  - *A port tuned in the wrong context.* Symptom: the real body of a thunkless callee in front makes a port that many rounds had taken to a low figure much WORSE (66 -> 261 lines, one instruction fewer). Both exclusions hold: a body that writes memory is ruled out by the callee's own byte match, and a definition behind its use by its lower address. Then the low figure is a local optimum for a compiler that believed the callee writes memory, and the forms chosen under that belief are the wrong ones. Do not judge by the count. Start from the text with the body and repeat the SINGLE changes: of 216, one moved it, and it was the opposite of what the other context wanted: an inlined projection taking its vector by `const` reference went 261 -> 84 with the body and 66 -> 191 without it, where by value had been the optimum without. Every one of 22 earlier revisions of the file was worse with the body than without, which is what tuning to the context looks like. Symbol counts are not the cause: 0..40 `extern` declarations in front and 0..40 dead locals inside the callee's body were inert. **partial** *(one port: 84 with the body against 66 without, so the tree keeps the old text)*. **Open**: no instruction sequence of the image was found that only one of the two contexts can produce, so the reading is consistent, not proven.
-  - *Real bodies of near, lower-addressed callees that were inert* on six further ports (same raw, masked and instruction figures, one of the bodies inline assembly): together with the thunk scan, that closes the question for a port. Ports whose only callees are in other units have nothing to test.
+  - *A port tuned in the wrong context.* Symptom: the real body of a thunkless callee in front makes a port that many rounds had taken to a low figure much WORSE (66 -> 261 lines, one instruction fewer). Both exclusions hold: a body that writes memory is ruled out by the callee's own byte match, and a definition behind its use by its lower address (**corrected**: a definition behind the use would be in view just the same, so the address excludes nothing; here the callee does lie in front). Then the low figure is a local optimum for a compiler that believed the callee writes memory, and the forms chosen under that belief are the wrong ones. Do not judge by the count. Start from the text with the body and repeat the SINGLE changes: of 216, one moved it, and it was the opposite of what the other context wanted: an inlined projection taking its vector by `const` reference went 261 -> 84 with the body and 66 -> 191 without it, where by value had been the optimum without. Every one of 22 earlier revisions of the file was worse with the body than without, which is what tuning to the context looks like. Symbol counts are not the cause: 0..40 `extern` declarations in front and 0..40 dead locals inside the callee's body were inert. **partial** *(one port: 84 with the body against 66 without, so the tree keeps the old text)*. **Open**: no instruction sequence of the image was found that only one of the two contexts can produce, so the reading is consistent, not proven.
+  - *Real bodies of near, lower-addressed callees that were inert* on six further ports (same raw, masked and instruction figures, one of the bodies inline assembly): together with the thunk scan, that closes the question for a port. Ports whose only callees are in other units have nothing to test. **Corrected**: list the callees ABOVE the port as well ('A body BEHIND the caller', below); on seven ports none lay within about 24 KB above its caller.
   - *Inert on the tuned text, needed by the natural one.* A callee's real body had measured as inert in front of a port at 37 lines. The natural text of the same port (the two halves as inline members, the element returned by index) was 0 with that body in view and 43 to 116 without it: the callee stores nothing, so the second read of the element folds into the first over the call. So an inert context says nothing about another text. Measure PAIRS: body in view or not, by tuned or natural spelling. **held** *(match; the already matched twin lost a both-arms device the same way)*.
   - *A correct fix can first look WORSE because another block was tuned on the wrong text.* The same trap without any callee. A record built member by member in place of a block copy put the residual site right, by a rule measured in micros, and broke a block that had been exact (2 -> 28 lines: the second row of two projections evaluated y before x). That block had been fitted with a file-local by-value inline while the block copy was in the text. Written as the matched sibling writes it (the sibling's own inlines, one per coordinate for one corner and a whole-point one for the other) it was exact; the sibling's spelling with the OLD record was 2 lines again, so both changes were needed and neither alone showed a gain. When a change is right by a measured rule and the figure rises in ONE other block, do not revert: re-derive that block from the matched sibling or the plainest text, under the new text. **held** *(match, 2 -> 0)*
+  - *A body BEHIND the caller counts as in view.* Micro: `int g() { return f(G) + f(G - 5) * y + G; }` with a `noinline` leaf `f` reads the global `G` three times when `f` has no body in the unit, and ONCE with the body in front and with the body behind. So 'defined behind its use' excludes nothing, and the candidate callees include those at higher addresses of the same unit (an earlier form of this list said lower only; 'moving bodies that stand in front of the caller behind it changed nothing on four ports', above, was the same rule seen from the other side, and 'Translation-unit visibility is a matching lever' already had it for registers). **held** *(micro)*. On the ports it opened nothing: no callee stood near above any of seven.
+  - *Only LEAVES are worth probing with a body.* A callee that itself calls a function without a body tells its caller nothing: no scratch register survives and memory may be written. So list each port's direct callees from the IMAGE (thunks followed) and keep those that make no call; note for each which scratch registers it writes and whether it stores. Over seven ports eight leaves were left, most of them far from their callers. One 6-instruction leaf that keeps `ecx` and `edx`, in view in front or behind, with `noinline` or at `/Ob1`: inert. **held** as a filter *(seven ports, no gain)*.
+  - *A missing reload behind a call is first a leaf in view, not a vanished use.* A value kept in `edx` across a call, and a zero made in `edx` in front of the same callee and stored behind it, are ordinary liveness once the callee's body stands in the unit. Read the image's OTHER calls of that callee before looking for a hidden use at one of them. *(read off one port; no text gained)*
+  - *A leaf that one caller must see and two others must not.* With a one-load getter's body in view (`noinline`), two ports kept values in scratch registers across the call where the image does not (2 -> 56 and 15 -> 131 lines, with fewer instructions than the image), while one matched function needs exactly that body in view. One file cannot serve both ('Translation-unit order is not a broad lever', the file split). What the getter was in the original is **open**; the one caller whose image shows the knowledge is the lead.
+  - *Automatic inlining: `/Ob2` expands a small non-`inline` member of the unit wherever it is defined, `/Ob1` does not.* Micro: a 6-instruction leaf in front of or behind two callers leaves no call at `/Ob2` and two at `/Ob1`. So a tiny function that the image CALLS from a function near it was outside the caller's unit, or held back, or the unit was built without automatic inlining. Which of these, the build could not tell. The whole tree at `/Ob1` kept about 97.5 % of its matches (four in ten of the losses were scalar deleting destructors whose destructor was no longer expanded): the tree leans on automatic expansion in a few hundred places, which is just as well '`/Ob2`, and the helpers were declared `inline`'. With every `noinline` taken out of the sources, `/Ob2` changed only six functions: automatic inlining leaves nearly all file statics alone, so the attribute proves nothing either way. **held** *(micro)*; the original's level **open**. (The `inline`-DECLARED member behind its caller that stays a call, 'Callee visibility', is an older measurement of another case; not repeated here.)
 
 - **A variable copied into a record that escapes never gets a register.** This is the first entry seen from the other side: the symptom is not a reload behind the call, but a value the image keeps in a callee-saved register for the whole function staying in memory in ours, while two parameters take the registers. The value is copied into a box (`box.x = p.x;`) whose address goes to a non-inline call of which only a declaration is in view. Found by REMOVING things from the failing region: the call, then each argument (`F(0, &d)` gave the image's roles, `F(&box, 0)` did not), so the escaping box is the cause and not the call. With the callee's real body in view (it stays a call): the image's roles, 278 -> 61 lines together with one statement order. A truthful `noalias` gave the same roles but left 33 lines that looked like an ordering puzzle elsewhere (two members exchanged in one arm; 1,400 orders of six statements inert); the body closed it. So the last residue of a missing body can show far from the call. **held** *(match)*
   - *A probe before any hand work*: `__declspec(noalias)` on ONE callee declaration at a time, the callees read from the port's listing, the figure compared, the file restored (half a second each; constructors and destructors in a second pass). A declaration that moves the figure is a candidate for a body. Over twelve parked ports: 80 declarations, 76 inert, 4 active and all worse, each a callee of another translation unit or one for which the promise is false. So the probe also says when NO port is waiting for a body. It does not see virtual calls.

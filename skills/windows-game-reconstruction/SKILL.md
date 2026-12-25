@@ -190,7 +190,9 @@ instruction pattern. The register notes are `docs/vc6-regalloc.md` and
 
 1. **Identify the compiler from the Rich header** (product id and build per
    object count). Check that the extracted tool reports that build, and list
-   every revision that stamps the same build (RTM, each service pack).
+   every revision that stamps the same build (RTM, each service pack). The
+   product ids also say whether any object was compiled for link-time code
+   generation (`docs/byte-matching.md`, section 8, 'The Rich header').
 2. **Export once:** `kuna decompile-project game/X.exe --stream --jobs auto -o
    ../X-kuna/X.kuna`. Find the function in `index.jsonl`, read its
    `c_offset`/`c_len` block and its `.asm`. Check widths, signedness and calls
