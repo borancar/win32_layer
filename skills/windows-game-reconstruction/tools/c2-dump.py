@@ -7,6 +7,9 @@
 # C2_MODE   sort   one line per commutative node as its operands enter the sort:
 #                  S <op> ty=<type> <key> <operand> || <key> <operand> ...   (larger key goes first)
 #           alloc  one line per symbol allocation:  A <symkey> <exit> <caller> < <outer caller>
+#                  C2_NAMES=1 puts the symbol's name behind the key (read one allocation late, when the
+#                  caller has filled it in): a key printed for several names in turn is a slot that was
+#                  freed and given out again
 #           hash   one line per global-optimizer hash entry:  H <symkey of its temporary> <op> <operands>
 # C2_OPS    sort mode: comma list of opcodes (hex) to keep, e.g. 2a7,2a5
 # C2_AT     breakpoint override, 'Name+0xOFF' (alloc: 'Name+0xOFF:tag,...', the first entry being the function itself)
@@ -101,6 +104,13 @@ class Hash(gdb.Breakpoint):
         print('H %x %s %s' % (u32(sy + 0x1c), OPN.get(op, 'o%x' % op), ' , '.join(L)))
         return False
 
+NAMES = os.environ.get('C2_NAMES')
+pending = []
+def flush():
+    if pending:
+        sy, rest = pending.pop()
+        try: print('A %x %s %s' % (u32(sy + 0x1c), symname(sy), rest))
+        except Exception: print('A ? ? ' + rest)
 class Alloc(gdb.Breakpoint):
     def __init__(self, a, tag):
         gdb.Breakpoint.__init__(self, '*%d' % a); self.tag = tag
@@ -109,7 +119,8 @@ class Alloc(gdb.Breakpoint):
         for i in range(1, 24):          # the next return address on the stack that is another function
             w = u32(esp + 4 * i)
             if ADDR[0] <= w < ADDR[-1] + 0x1000 and who(w) != who(ra): outer = who(w); break
-        print('A %x %s %s < %s' % (u32(reg('eax') + 0x1c), self.tag, who(ra), outer))
+        if NAMES: flush(); pending.append((reg('eax'), '%s %s < %s' % (self.tag, who(ra), outer)))
+        else: print('A %x %s %s < %s' % (u32(reg('eax') + 0x1c), self.tag, who(ra), outer))
         return False
 
 class Once(gdb.Breakpoint):
@@ -127,3 +138,4 @@ if MODE == 'alloc':
 else:
     (Sort if MODE == 'sort' else Hash)('*%d' % resolve(at), type=gdb.BP_HARDWARE_BREAKPOINT)
 gdb.execute('continue')
+flush()

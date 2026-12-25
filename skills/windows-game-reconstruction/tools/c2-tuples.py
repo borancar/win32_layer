@@ -1,4 +1,4 @@
-# c2-tuples.py: a gdb script. Trace three decisions of the VC8 back end (c2.dll) on the lowered
+# c2-tuples.py: a gdb script. Trace four decisions of the VC8 back end (c2.dll) on the lowered
 # machine tuples, and force one of them, with the compiler running under a PE host that is an
 # ordinary ELF process (docs/vc8-backend-passes.md).
 #
@@ -17,6 +17,23 @@
 #                       G fn=<n>                                        one per scheduled block
 #                       N <node> op=<opcode> prio=<x> path=<n> succ=<n> seq=<n> | <successor>/<edge kind> ...
 #                     C2_OPERANDS=1 adds each node's operands
+#          select     as sched, plus the scheduler's cycle simulation, one line per candidate looked at:
+#                       SEL cyc=<cycle> n=<node> op=<opcode> seq=<n> prio=<x> dyn=<x> early=<cycle> unit=<n> -> <verdict>
+#                     early: the first cycle the node may go in; verdict ffff: not taken in this cycle
+#          split      the global allocator's live-range splitting:
+#                       EV <COLOR reg|SPILLDEFER|DEFER|UNCOL> g<n> pri=<n> refs=<n> c<a>..c<b> <home>
+#                          every decision of the colouring loop; a globreg is located by the number of calls
+#                          in front of its first and last reference and by its home variable
+#                       BL affected=<globregs> all=<registers>              one per bulk split, then per block:
+#                       BL b<n> c<calls> reg=<region> used=<registers> P=<predecessor blocks> S=<successor blocks>
+#                       NL <n> g<n> b<n>/c<calls>:<flags> ...                with C2_VAR=<home variable, as the listing
+#                          names it: _name>: its pieces' blocks at each re-split; flags i live in, o live out,
+#                          S split point
+#                     C2_BLOCKS=3,17 adds the tuples of those blocks (BT lines)
+#          insert     the forced experiment with a tuple: links a pragma tuple of kind C2_PRAGMA (hex, default
+#                     2fa) in front of the C2_NTH-th (0 = first) tuple with opcode C2_FORCE_OP (hex) of
+#                     function C2_FN, C2_BACK tuples earlier, at the first head-merge attempt of that function.
+#                     Without C2_NTH it lists the candidates (CAND lines) and changes nothing.
 #          headmerge  the late merge of the common head of two arms:
 #                       T <function>                                    entry of the merge routines
 #                       M <0|1> A: <tuple>  B: <tuple>                  every pair compared, 1 = equal
@@ -76,7 +93,11 @@ def leaf(c, d=0):
     try:
         k = u8(c + 8)
         if k == 1:
-            n = u32(u32(c + 0x1c) + 0x1c); return REGS.get(n, 't%x' % n)
+            sy = u32(c + 0x1c); n = u32(sy + 0x1c)
+            if u8(sy + 4) == 2:         # a globreg: a candidate of the global allocator, with its home variable
+                try: q = u32(u32(sy + 0x2c) + 0x1c); return 'g%x(%s)' % (n, symname(q))
+                except Exception: return 'g%x' % n
+            return REGS.get(n, 't%x' % n)
         if k in (2, 3):
             sy = u32(c + 0x18) or u32(c + 0x1c); return '%s#%x' % (symname(sy), u32(sy + 0x1c))
         if k in (5, 6):
@@ -173,6 +194,135 @@ def sched():
         if n == tail: break
         n = u32(n)
 
+SCHCYCLE = 0x20fb4c   # the scheduler's current cycle
+def sel():
+    n = reg('edi'); t = u32(n + 0x1c)
+    print(' SEL cyc=%d n=%05x op=%-6s seq=%d prio=%04x dyn=%x early=%d unit=%d -> %x%s' % (u32(BASE + SCHCYCLE), n & 0xfffff,
+          opname(u32(t + 4)) if t else '-', u16(n + 0x3a), u32(n + 0x2c), u32(n + 0x30), u32(n + 0x34), u16(n + 0x3e),
+          reg('eax') & 0xffff, '  ' + tline(t) if t and os.environ.get('C2_OPERANDS') else ''))
+
+# --- split ---
+# function: +8 -> first block. block: +0 next, +8 predecessor edges (linked through +4, block at +8),
+#   +0xc successor edges (linked through +0, block at +0xc), +0x1c first tuple, +0x24/+0x28/+0x34 live-in,
+#   live-out and split masks, +0x38 region, +0x54 used-register set.
+# globreg: +0x10 chosen register record (during a split: its bit in the block masks), +0x14 next,
+#   +0x1c number, +0x24 reference count, +0x28/+0x2c first and last block, +0x40 priority.
+FUNC = [0]
+VAR = os.environ.get('C2_VAR')
+def first_tuple(): return u32(u32(u32(FUNC[0] + 8)) + 0x1c)
+def is_instr(t): return u8(t + 9) & 1
+def opsyms(t):
+    R = []
+    for off in (0x28, 0x2c):
+        c = u32(t + off); n = 0
+        while c and n < 8:
+            k = u8(c + 8)
+            if k == 1: R.append((u32(c + 0x1c), 0))
+            elif k in (2, 3): R.append((0, u32(c + 0x18)))
+            elif k in (5, 6):
+                for o in (0x2c, 0x30):
+                    b = u32(c + o)
+                    if b and u8(b + 8) == 1: R.append((u32(b + 0x1c), 0))
+            c = u32(c); n += 1
+    return R
+def walk():
+    # (tuple, calls in front, symbols) for every instruction of the function
+    t = first_tuple(); calls = 0; n = 0
+    while t and n < 20000:
+        n += 1
+        try:
+            if is_instr(t):
+                yield t, calls, opsyms(t)
+                if u32(t + 4) == 0xe: calls += 1
+            else: yield t, calls, None
+            t = u32(t)
+        except Exception: return
+def homes():
+    # globreg -> ([calls in front of each reference], home variable): the home is the memory operand of its enter-load or exit-store
+    M = {}
+    for t, calls, S in walk():
+        if S is None: continue
+        for a, b in S:
+            if a and u8(a + 4) == 2:
+                m = M.setdefault(a, [[], ''])
+                m[0].append(calls)
+                if u32(t + 4) in (0x295, 0x296):
+                    for a2, b2 in S:
+                        if b2: m[1] = symname(b2)
+    return M
+def bitset(p):
+    R = []
+    try:
+        n = u32(p); k = 0
+        while n and k < 64:
+            base, lo, hi = u32(n), u32(n + 4), u32(n + 8)
+            R += [base + i for i in range(32) if lo >> i & 1] + [base + 32 + i for i in range(32) if hi >> i & 1]
+            n = u32(n + 0xc); k += 1
+    except Exception: pass
+    return sorted(R)
+def regset(p): return ','.join(REGS.get(x, str(x)) for x in bitset(p))
+def blockindex():
+    BI = {}; b = u32(u32(FUNC[0] + 8)); i = 0
+    while b and i < 2000: BI[b] = i; b = u32(b); i += 1
+    return BI
+def chain(p, link, n=16):
+    R = []
+    while p and len(R) < n: R.append(p); p = u32(p + link)
+    return R
+last_ev = [None]
+def ev(tag):
+    def f():
+        g = reg('ebp')
+        if tag == 'CHOSEN':
+            if last_ev[0]: print('EV COLOR %-3s %s' % (REGS.get((u32(g + 0x10) - (BASE + REGTAB)) // 0x60, '?'), last_ev[0]))
+            last_ev[0] = None; return
+        refs, home = homes().get(g, ([], ''))
+        pri = u32(g + 0x40); pri -= (1 << 32) if pri >> 31 else 0
+        s = 'g%x pri=%d refs=%d %s %s' % (u32(g + 0x1c), pri, len(refs), 'c%d..c%d' % (refs[0], refs[-1]) if refs else '-', home)
+        if tag == 'COLOR': last_ev[0] = s
+        else: print('EV %s %s' % (tag, s))
+    return f
+def regions():
+    sp = reg('esp'); BI = blockindex(); C = {}
+    for t, calls, S in walk(): C[t] = calls
+    print('BL affected=%s all=%s' % (','.join('g%x' % x for x in bitset(u32(sp + 0x30))), regset(u32(sp + 0x34))))
+    want_b = (os.environ.get('C2_BLOCKS') or '').split(',')
+    for b, i in sorted(BI.items(), key=lambda x: x[1]):
+        ft = u32(b + 0x1c)
+        print('BL b%d c%s reg=%d used=%s P=%s S=%s' % (i, C.get(u32(ft), C.get(ft, '?')), u32(b + 0x38), regset(u32(b + 0x54)),
+              ','.join(str(BI.get(u32(p + 8), -1)) for p in chain(u32(b + 8), 4)),
+              ','.join(str(BI.get(u32(p + 0xc), -1)) for p in chain(u32(b + 0xc), 0))))
+        if str(i) in want_b:
+            t = ft; e = u32(u32(b) + 0x1c) if u32(b) else 0; n = 0
+            while t and t != e and n < 80: print('BT b%d %s' % (i, tline(t))); t = u32(t); n += 1
+nl_n = [0]
+def newranges():
+    nl_n[0] += 1
+    if not VAR: return
+    ids = set(g for g, m in homes().items() if m[1] == VAR)
+    BI = blockindex(); C = {}
+    for t, calls, S in walk(): C[t] = calls
+    g = u32(reg('esp') + 4); k = 0
+    while g and k < 64:
+        k += 1
+        if g in ids:
+            m, b, last = u32(g + 0x10), u32(g + 0x28), u32(g + 0x2c); out = []
+            while b:
+                ft = u32(b + 0x1c)
+                fl = ('i' if u32(b + 0x24) & m else '') + ('o' if u32(b + 0x28) & m else '') + ('S' if u32(b + 0x34) & m else '')
+                if fl: out.append('b%d/c%s:%s' % (BI.get(b, -1), C.get(u32(ft), C.get(ft, '?')), fl))
+                if b == last: break
+                b = u32(b)
+            print('NL %d g%x %s' % (nl_n[0], u32(g + 0x1c), ' '.join(out)))
+        g = u32(g + 0x14)
+def arm_split():
+    def setf(): FUNC[0] = reg('edi')
+    At(at('Globregs', 0x1a0), setf)
+    for off, tag in ((0x43e, 'SPILLDEFER'), (0x46a, 'DEFER'), (0x485, 'UNCOL'), (0x524, 'COLOR'), (0x536, 'CHOSEN')):
+        At(at('Color', off), ev(tag))
+    At(at('InsertAdditionalSplits', 0x2be), regions)
+    At(at('NewLiveRanges'), newranges)
+
 # --- headmerge, force ---
 FORCE = int(os.environ.get('C2_FORCE_OP', '-1'), 16)
 def hm_match():
@@ -190,11 +340,43 @@ def arm_hm():
     At(at('FgTryHeadMerge', 0x13b), hm_match)      # behind the call that compares two tuples; al = equal
     At(at('FgTryHeadMerge', 0x173), hm_cc)         # behind the flag-setter interference test
 
+# --- insert ---
+# The tuple maker is called from gdb's top level: an inferior call made inside a breakpoint's stop() hangs.
+target = []
+class Insert(gdb.Breakpoint):
+    def stop(self):
+        if fn[0] != ONLY or target: return False
+        t = u32(reg('esp') + 4); n = 0; C = []
+        while u32(t + 0x10) and n < 30000: t = u32(t + 0x10); n += 1      # back to the function's first tuple
+        while t and len(C) < 1000:
+            if u32(t + 4) == FORCE: C.append(t)
+            t = u32(t)
+        nth = os.environ.get('C2_NTH')
+        if nth is None:
+            for i, c in enumerate(C): print('CAND %d\n%s' % (i, around(c, 3, 3)))
+            target.append(0); return False
+        target.append(C[int(nth)]); return True
+def run_insert():
+    Count(at('dop2_GetInitialTuples'), lambda: Insert('*%#x' % at('FgTryHeadMerge')))
+    gdb.execute('continue')
+    if not target or not target[0]: return
+    c = target[0]
+    for i in range(int(os.environ.get('C2_BACK', '0'))): c = u32(c + 0x10)
+    gdb.execute('set $np = ((void*(*)(int))%#x)(0x%s)' % (at('TupMakePragma'), os.environ.get('C2_PRAGMA', '2fa')))
+    p = int(gdb.parse_and_eval('$np')) & 0xffffffff; pv = u32(c + 0x10)
+    for a, v in ((p + 0x10, pv), (c + 0x10, p), (p, c), (pv, p)): inf.write_memory(a, int(v).to_bytes(4, 'little'))
+    print('INSERTED in front of\n' + around(c, 3, 3))
+    gdb.execute('continue')
+
 gdb.execute('set pagination off'); gdb.execute('set confirm off')
 gdb.execute('starti')       # the DLL is not mapped yet: the first breakpoint must be a hardware one
 inf = gdb.selected_inferior()
 if MODE in ('regassign', 'deleted'): Count(at('RegSimpleAssignBody'), arm_ra)
-elif MODE == 'sched': Count(at('Schedule')); At(at('SchSchedGraph'), sched, hw=True)
+elif MODE in ('sched', 'select'):
+    Count(at('Schedule')); At(at('SchSchedGraph'), sched, hw=True)
+    if MODE == 'select': At(at('SchSelectInstrs', 0x6e), sel, hw=True)    # ax = the unit verdict for the candidate in edi
+elif MODE == 'split': Count(at('Globregs'), arm_split)
 elif MODE in ('headmerge', 'force'): Count(at('dop2_GetInitialTuples'), arm_hm)
+elif MODE == 'insert': run_insert()
 else: raise gdb.GdbError('C2_MODE?')
-gdb.execute('continue')
+if MODE != 'insert': gdb.execute('continue')

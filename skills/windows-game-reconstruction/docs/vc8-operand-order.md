@@ -25,6 +25,11 @@ the project's owner rejected ('Devices that move numbering without code'):
 what was kept is the part without padding (66 -> 28). So the rule is
 complete enough to close a port; what it cannot supply is the original's
 symbol and expression population, and padding is not a substitute for it.
+A second port was then closed with NO device (4 lines -> 0), by structure
+alone: once symbol keys were understood as reusable slots ('Symbol keys',
+below), a by-value operand of an inline operator put the operands' symbols
+where the image's order needed them, and nine of eleven natural respellings
+of the result kept the match.
 
 ## The rule
 
@@ -92,6 +97,90 @@ only when every access in front goes through inline members. When a class
 fills its pool, its next pool takes the next free pool number, behind
 whatever the other classes took meanwhile: one more symbol can move every
 later symbol of its class by a whole pool or more.
+
+**Class-1 keys are slots, and a freed slot is given out again.** The key is
+the symbol's place in its pool, not a sequence number. Read off the
+allocation dump with names (`C2_MODE=alloc C2_NAMES=1`: the same key printed
+for several names in turn):
+
+- When an inline is expanded, its symbols are created in the order `this`,
+  the parameters from the LAST to the first (the hidden return pointer of a
+  member returning a record counts as the first, so it comes behind them),
+  then the locals in declaration order.
+- A parameter that is SUBSTITUTED by its argument is freed at once. `this`,
+  the hidden return pointer and a nested constructor's `this` are freed when
+  the expansion is over. A parameter that holds a value (by value, or the
+  parameter of a constructor whose arguments are computed) survives.
+- The next symbols created take the freed slots (not in ascending order: a
+  micro that freed slots 8, 10 and 17 gave them out as 10, 8, 17). So a
+  local of a LATER expansion can get a LOWER key than the surviving symbols of an
+  earlier one, when that earlier expansion left enough free slots below
+  them.
+
+**So 'the newer operand first' means the larger slot key, not the later
+creation,** and these move operand order with no code of their own:
+
+- *Symptom:* a product or sum of a caller's value and an inline's local (a
+  parameter `t` of a wrapper against the fields of a difference vector)
+  stands the other way round at every site, the same instructions
+  otherwise, and no dead local moves one operand against the other.
+- *Source forms* (each changes how many slots an expansion frees, or the
+  order in which surviving symbols are created):
+  - a parameter of an inline member BY VALUE against by `const` reference:
+    the by-value copy is one more expansion (the copy constructor's), which
+    leaves more free slots below the surviving parameters;
+  - a member operator against a free one (`this` is one more freed slot);
+  - the number of parameters of an inline, and their ORDER when one of them
+    survives: the last parameter is created first, so a by-value last
+    parameter of a wrapper is created second and can take a freed slot
+    below symbols an earlier expansion left;
+  - a value as a LOCAL of a wrapper against a parameter of it.
+- *Evidence:* one port, 4 lines -> 0. `d = b - a` through `operator-(const
+  V &o) const` freed four slots below the constructor's three surviving
+  parameters, the wrapper behind needed six, so its local `t` landed ABOVE
+  `d` (12 lines). With `t` as the wrapper's by-value last parameter it took
+  a freed slot and all three products turned (8 lines). With `operator-(V o)
+  const`, the subtrahend by value, the ordinary wrapper with a local `t` got
+  a low slot too: 0 lines, and robust (nine of eleven respellings: wrapper
+  parameters by reference or value, `V p(d, t)`, `V d(b - a)`, operand
+  order of the later sums). Reproduced in a micro: the keys of the three
+  freed symbols reappear on the next three symbols made.
+- *Confidence:* **held** *(match)*; the slot reuse is read from the dump.
+  Which freed slot a given symbol takes is not predicted yet: read it.
+- *Where parameter order is INERT:* when every parameter is substituted
+  (copy-propagated to the caller's symbols) and no surviving symbol changes
+  place. Moving a scalar among the four parameters of a constructor, first
+  or last, by reference or value, gave one code in seven texts. Check with
+  the dump whether a parameter survives before trying its position.
+
+**Which symbol holds a field's value.**
+
+- A field written through an inline constructor is held in the
+  constructor's PARAMETER symbol (copy propagation keeps the source): after
+  `V d(b.x - a.x, ..)` the values of `d` live in the slots of that
+  expansion's parameters, not in per-field symbols of `d`.
+- A field first referenced DIRECTLY in the function's own text gets its
+  symbol at that point of the reading, before any expansion, in the first
+  pools. So when neither of two fields was referenced before, `a.x + p.x`
+  against `p.x + a.x` decides which symbol is older, and the sort then loads
+  the newer one first whatever the written order. The written order of a
+  sum is inert EXCEPT where it is the first reference of its operands.
+- A change that removes an early direct reference moves this as a side
+  effect: once `d = b - a` goes through an operator, `a.x` and `a.y` are no
+  longer referenced at the top, a later `a.x + p.x` becomes their first
+  reference, and that sum has to be written with the operand first that
+  the image loads LAST.
+- An aggregate touched only through inline members in front of a loop
+  (`d.Length2()` in place of `d.x * d.x + ..`) keeps its fields without
+  direct symbols until then.
+
+**Pools in order of first use** (one large function): the function's own
+tuples; the inline expansions (all expansions together took 17 pools of
+temporaries there); the per-field batch; the optimizer's rebuild; the
+hashed expressions. An inline ACCESSOR costs class-1 symbols, not
+temporaries: `const float &M(int) const` or `double M(int)` for twelve
+coefficient reads per expansion added 200 class-1 symbols and 39
+temporaries; `float M(int) const` three per expansion more.
 
 **Two passes.** The sort runs twice per statement. Before global optimisation
 the operands are still `[t = add(p, off)]`, ordered by base keys and offsets
@@ -171,6 +260,20 @@ combination that cannot exist: two operands whose entries are a fixed
 distance apart have classes tied to each other, and no shift separates them.
 Then stop moving classes and change a count.
 
+**Which operand is hashed first decides a key's parity.** Of the two
+operands of a node the one with the larger first-pass key is hashed first,
+and a member load is four entries (the address, two for the read, the
+conversion), so in a plain text the hashed address of a given member always
+gets an even key. An inline's `float` result is a parenthesis node, five
+entries, and makes it odd. On a small out-of-line projection that was the
+whole requirement: 96 factor and term orders gave three codes, none right
+(factor order never matters, term order only as association), and the
+plainest text with the coefficients read through `float M(int i) const {
+return c[i]; }` matched. Use a small function of the same arithmetic as a
+one-bit bench of this kind; but a result there does not carry over to a
+large function by itself (the same accessor in the large port copied every
+coefficient to a frame cell, 822 instructions for 586).
+
 **Shared subexpressions are leaves hashed by their key.** A common
 subexpression made at an earlier statement enters a later sum as a plain
 temporary: count 1, hash `(key << 6) & 0xffff`. That hash has a period of
@@ -184,6 +287,19 @@ smaller function of the same shape matches without help, because the wrap
 falls elsewhere there, while the large one has two shared terms exchanged at
 one or two sites and no class or count lever touches them.
 
+**State such a residue as a window of key shifts, in BOTH directions.** A
+wrap can be reached by more keys or by fewer: on the port above the order
+of the two shared terms needed all keys moved up by 0x256..0x300 (the
+padding's 19 to 24 pools) or DOWN by 0x100..0x1aa. Measured without any
+device, the fully plain text of the function (no parentheses, no helper,
+the plainest form of each call) was only 74 to 208 keys ABOVE the wrap,
+closer than the tuned 28-line text, which had been climbing away from it;
+but the plain text lost the frame (six instructions fewer). So the figure
+in diff lines is not a distance to the solution: write each residue as its
+window, and judge a text by how far its keys are from the window, with the
+frame as a separate constraint. What removes those keys with the frame kept
+was not found: **open**.
+
 ## What it explains, and what it refutes
 
 | older law (`byte-matching.md`, section 13) | what it is |
@@ -195,7 +311,7 @@ one or two sites and no class or count lever touches them.
 | 'offset-zero operands compare with period 8' | only the base key's low three bits reach a memory leaf's hash |
 | the node counter, 'key `N & 3`', the cost table of fillers | the second pass: the class of a hashed address is the count of class-0 allocations in front, modulo 4; the 'costs' are hash entries per statement |
 | 'locals count by first assignment, parameters right to left', 'a dead or unreachable first assignment counts' | class-1 keys are given at first reference while the statements are read; dead code is read too |
-| 'the newer symbol is loaded first, across three arenas' | larger hash first: caller symbols, then expansion symbols, then temporaries (`key << 6`) usually have growing hashes. Not a law: the hash wraps, so a symbol past key 0x800 or a temporary past key 0x400 ranks low again |
+| 'the newer symbol is loaded first, across three arenas' | larger hash first: caller symbols, then expansion symbols, then temporaries (`key << 6`) usually have growing hashes. Not a law: the hash wraps, so a symbol past key 0x800 or a temporary past key 0x400 ranks low again; and a class-1 key is a SLOT that is reused, so a symbol created later can have the smaller key ('Symbol keys') |
 | 'the dead-local dial', 'the dial has a position', 'a dial without position' | an initialised dead local is one class-1 symbol at its place: it shifts later class-1 keys by one and, across a pool edge, by a pool. Position matters because keys are given at first reference; the period-8 'dial without position' is the low three bits of a base key |
 | 'the dial is rigid across an arena border', 'a site no symbol count moves is missing structure' | a dial moves class-1 keys only. It cannot change a count, a depth or the class of a hashed address, and it shifts a caller symbol and a later expansion symbol together |
 | 'a named `double` puts its product first', 'a cast to float splits the tree', 'an inline getter changes the order', 'parentheses round the cast count' | one mechanism: the parenthesis node |
@@ -224,7 +340,10 @@ one or two sites and no class or count lever touches them.
 
 1. Dump the sort keys of the port's text (`C2_MODE=sort`, opcodes 2a7 and
    2a5 for products and sums) and find the site. Each statement appears
-   twice; read the SECOND occurrence.
+   twice; read the SECOND occurrence. In a function with inline expansions
+   a node appears three times (the function before expansion, an
+   intermediate pass that still shows the caller's symbols, the final one):
+   the LAST occurrence decides.
 2. Write the image's order as an inequality between the two keys: depth and
    count first, then the hash, remembering the 16-bit wrap. Do this for every
    wrong site and every right one; the right ones are constraints too.
@@ -235,7 +354,7 @@ one or two sites and no class or count lever touches them.
    |---|---|---|
    | a count or depth | a parenthesis node: parentheses, an inline result, a float cast of a computed value; or another association | `sort` |
    | the class (key mod 4) of a hashed address | hash entries in front of its first occurrence: a parenthesis node adds two, a member read several | `hash` |
-   | a class-1 key | where the symbol is first referenced; which pool it lands in; whether it is a caller symbol, a parameter or local of an inline expansion, or a late per-field symbol | `alloc` |
+   | a class-1 key | where the symbol is first referenced; which pool it lands in; whether it is a caller symbol, a parameter or local of an inline expansion, or a late per-field symbol; which freed slot it takes (by-value against by-reference parameters of the inlines in front, 'Symbol keys') | `alloc` with `C2_NAMES=1` |
    | the order of two shared subexpressions (plain temporaries) | their keys modulo 0x400: the number of symbol pools allocated in the function ('The numbering of hashed expressions') | `sort`, `alloc` |
 
    Take the levers in that order: a count decides before any hash, a class
@@ -287,6 +406,15 @@ They exist, they are predictable, and they are NOT a default tool.
 - **Dead locals with expression initialisers in the function:** eight
   statements take one pool. Classes do not change (dead code leaves no hash
   entry); class-1 keys behind them and all hashed-expression keys do.
+- **Natural spellings alone did not reach it.** Four generated families of
+  the large port's text (up to 17 independent natural choices each:
+  parentheses per product, eight forms of one call, a named vector, by-value
+  against reference helpers, accessor kinds), random-restart hill climbs,
+  12,400 compiles, 93 local optima: none below the hand text's 28 lines.
+  With the slot rule applied blind (by-value parameters, user copy
+  constructors, reference parameters on each helper: 12 texts) nothing
+  either, most far worse. The climb's score was diff lines; scoring by the
+  key windows above was not tried.
 - **The same inside an inline that is expanded LAST** (called once, in front
   of the final `return`): its symbols are allocated behind every real
   expansion and in front of the late per-field batch and the hashed
@@ -368,7 +496,7 @@ recorded is the rule, in our words, and scripts that rebuild the dumps.
 | `C2_MODE` | line | use |
 |---|---|---|
 | `sort` | `S op ty=T KEY operand \|\| KEY operand` | every commutative node as it enters the sort, operands in the order before it; `C2_OPS=2a7,2a5` filters opcodes (2a5 add, 2a7 multiply, 291 conversion, 294 parenthesis) |
-| `alloc` | `A symkey exit caller < outer caller` | every symbol allocation: which key, and who asked (user variable, temporary, hashed expression) |
+| `alloc` | `A symkey exit caller < outer caller`; with `C2_NAMES=1` the symbol's name behind the key | every symbol allocation: which key, and who asked (user variable, temporary, hashed expression). With names, a key that repeats is a freed slot given out again: filter the class-1 exits of the last function and read the line as the order of creation |
 | `hash` | `H symkey op operands` | every hash entry of the global optimizer with its temporary's key |
 
 ```
@@ -425,10 +553,17 @@ the project.
   operands the other way round') are commutative adds and so candidates for
   the same sort. Neither was re-measured with the dump: do that before
   another device there.
-- Still to be found on the two ports the rule was applied to: the source that
-  gives an operand's symbols an early expansion-pool key without changing
-  the frame, and a local record whose fields stay untouched by direct access
-  until behind a wrapper's expansion.
+- Of the two ports the rule was first applied to, one is closed (the slot
+  rule: a by-value operand of an inline operator, the record touched only
+  through inline members in front of the loop). Still to be found on the
+  other: the source that gives an operand's symbols an early expansion-pool
+  key without changing the frame. The form that closed the first was not
+  tried there on the corner vectors, nor was the free-slot count in front
+  of the per-field batch read (the residue needs two more class-1 symbols
+  there: a slot question).
+- The order in which freed slots are reused and the exact set of symbols
+  freed at the end of an expansion were read off two functions' dumps, not
+  from the allocator's code.
 - On the port taken to zero with padding: what the original had in place of
   the padding, that is about twenty pools of symbols allocated before the
   hashed expressions, and three more symbols in front of the late per-field

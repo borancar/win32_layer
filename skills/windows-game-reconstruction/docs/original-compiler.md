@@ -28,6 +28,33 @@ the same layer (ArmyMen2 did it for VC6 with its own shim; VC8 reuses the layer)
   then link. A linked CRT test EXE runs. `FILE_MAP_ALL_ACCESS` has the copy
   bit; the write bit must win or link's mapped output stays zero.
 
+- **True `/Zi` (a real PDB) without the PDB server.** `cl /Zi` normally
+  talks to `mspdbsrv.exe` through `mspdb80.dll`, which is only an RPC proxy:
+  a host that cannot spawn the server or do RPC stops there, and `/Z7` is
+  the usual stand-in. The toolchain also ships the PDB engine itself as a
+  DLL (`mspdbcore.dll`) that exports every function the tools import from
+  the proxy (all 189 in the SP1 build, and a few more). So make a SHADOW bin
+  directory outside every repository: symbolic links to every file of the
+  compiler's bin directory, except that `mspdb80.dll` there is the engine
+  under the proxy's name. Run `cl.exe` from the shadow directory and the
+  host binds `c1xx`, `c2` and `cl` to the engine in process: no server, no
+  RPC. Nothing of the vendor's is changed or redistributed; it is the
+  user's own installed file under another name in a scratch directory. The
+  engine needed seven imports more than the plain compile, all satisfied by
+  stubs: `UuidCreate` (any distinct 16 bytes: the PDB's GUID), `ResetEvent`,
+  `CreateWaitableTimerA`, `SetWaitableTimer`, `SignalObjectAndWait`,
+  `TerminateThread` (succeed and do nothing) and `DeviceIoControl` (fail
+  with 'not supported'). Give every compile its own `/Fd` file: with no
+  server nothing serialises two writers of one PDB. The result is a real
+  PDB and an object with `.debug$S` and a type-server `.debug$T`.
+  **And it is inert:** a whole tree (about 2,700 units, 13,000 matched
+  functions) rebuilt with `/Zi` had the identical set of matched functions
+  by address and the same figure on every open port, and micro variants
+  gave the same code under `/Zi`, `/Z7` and neither. Debug information of
+  either kind changes no code in this compiler at `/O2`; do it once if the
+  image's debug directory names a `.pdb` and someone asks, then close it
+  (`byte-matching.md`, section 10, 'Flag sweeps').
+
 - **The compiler under a debugger.** The host is an ordinary ELF process and
   the compiler's DLLs load at their preferred bases, so `gdb -batch -x
   script.py --args <host> cl.exe ...` reads the back end's data while it
