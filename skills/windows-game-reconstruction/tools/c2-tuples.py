@@ -14,9 +14,15 @@
 #          deleted    DEL lines: a temporary coloured by ROTATION whose defining instruction is removed
 #                     afterwards (a step of the rotation that leaves no instruction), with its neighbours
 #          sched      the instruction scheduler's blocks:
-#                       G fn=<n>                                        one per scheduled block
-#                       N <node> op=<opcode> prio=<x> path=<n> succ=<n> seq=<n> | <successor>/<edge kind> ...
+#                       G fn=<n> blk=<k>                                one per scheduled block (k counts within the function)
+#                       N <node> op=<opcode> prio=<x> path=<n> succ=<n> seq=<n> fl=<flags> | <successor>/<edge kind>/<weight> ...
+#                          flags: 1 on the block's longest path, 2 flag setter of the branch, 4 load, 8 store,
+#                          0x20 control point (nothing is scheduled across it)
 #                     C2_OPERANDS=1 adds each node's operands
+#                     C2_PRIO='7:b400;5:bc00' the what-if on priorities: in block C2_PBLOCK (the blk= number) of
+#                          function C2_FN, sets the priority of the node with seq 7 to 0xb400 (and of seq 5 to
+#                          0xbc00), in the static field AND in the working copy the selection reads, prints
+#                          PRIO, and lets the compiler run on: compare the object it writes
 #          select     as sched, plus the scheduler's cycle simulation, one line per candidate looked at:
 #                       SEL cyc=<cycle> n=<node> op=<opcode> seq=<n> prio=<x> dyn=<x> early=<cycle> unit=<n> -> <verdict>
 #                     early: the first cycle the node may go in; verdict ffff: not taken in this cycle
@@ -50,6 +56,12 @@
 #                     C2_KEYADJ='9:15;1c:-9' the what-if on keys: adds 15 to the key of globreg g9 and -9 to
 #                          g1c's (numbers in hex, as EV prints them) during the first costing pass of
 #                          function C2_FN, prints KEYADJ. Needs C2_SC=1
+#                     C2_CH=1 the register chooser, one line per candidate it is entered for:
+#                       CH g<n> cost=<reg>:<n> ... own=[<reg>:<weight> ...] set=<registers>
+#                          cost: what the chooser has summed per register when it picks (the lowest wins; only
+#                          non-zero ones are printed): 100 x priority of every neighbour for which that register
+#                          is the only one left, a neighbour's weight on a register it prefers, minus the
+#                          candidate's own preference weights (own); set: the registers still possible
 #                     C2_USED=175 prints, at the first bulk split, US b175 watch=<address> used=<registers>;
 #                          a second run with C2_WADDR=<that address> prints WW <routine+offset> for every write
 #                          to it (who puts a register into the block's set, and when). The cell is reused
@@ -203,18 +215,28 @@ def arm_ra():
     else: At(at('TupRemove', 6), removed)
 
 # --- sched ---
-# node: +0 next, +0xc successor edges, +0x1c tuple, +0x26 successors, +0x2c priority, +0x38 longest
-# path to the block end, +0x3a original order. edge: +0 next, +0xc target, +0x10 kind
-# (1 register, 2 anti, 4 output, 0x40 memory anti, 0x80000 control).
+# node: +0 next, +0xc successor edges, +0x1c tuple, +0x26 successors, +0x2c static priority, +0x30 its
+# working copy (what the selection compares), +0x38 longest path to the block end, +0x3a original order,
+# +0x40 flags. edge: +0 next, +0xc target, +0x10 kind (1 register, 2 anti, 4 output, 0x40 memory anti,
+# 0x80000 control), +0x14 weight.
+PRIO = dict((int(x.split(':')[0]), int(x.split(':')[1], 16)) for x in (os.environ.get('C2_PRIO') or '').split(';') if x)
+PBLOCK = int(os.environ.get('C2_PBLOCK', '0'))
+schblk = [0, 0]
 def sched():
     g = u32(BASE + SCHGRAPH); n, tail = u32(g), u32(g + 4)
-    print('G fn=%d' % fn[0])
+    if schblk[0] != fn[0]: schblk[0] = fn[0]; schblk[1] = 0
+    schblk[1] += 1
+    print('G fn=%d blk=%d' % (fn[0], schblk[1]))
     for i in range(200):
         t = u32(n + 0x1c); succ = []; e = u32(n + 0xc)
-        while e: succ.append('%05x/%x' % (u32(e + 0xc) & 0xfffff, u32(e + 0x10))); e = u32(e)
-        print(' N %05x op=%-6s prio=%04x path=%d succ=%d seq=%d | %s' % (n & 0xfffff, opname(u32(t + 4)) if t else '-',
-              u32(n + 0x2c), u16(n + 0x38), u16(n + 0x26), u16(n + 0x3a), ' '.join(succ)))
+        while e: succ.append('%05x/%x/%d' % (u32(e + 0xc) & 0xfffff, u32(e + 0x10), u16(e + 0x14))); e = u32(e)
+        print(' N %05x op=%-6s prio=%04x path=%d succ=%d seq=%d fl=%02x | %s' % (n & 0xfffff, opname(u32(t + 4)) if t else '-',
+              u32(n + 0x2c), u16(n + 0x38), u16(n + 0x26), u16(n + 0x3a), u8(n + 0x40), ' '.join(succ)))
         if t and os.environ.get('C2_OPERANDS'): print('     ' + tline(t))
+        if PRIO and ONLY and schblk[1] == PBLOCK and u16(n + 0x3a) in PRIO:
+            v = PRIO[u16(n + 0x3a)]; old = u32(n + 0x2c)
+            for off in (0x2c, 0x30): inf.write_memory(n + off, v.to_bytes(4, 'little'))
+            print('PRIO seq=%d %x -> %x' % (u16(n + 0x3a), old, v))
         if n == tail: break
         n = u32(n)
 
@@ -313,6 +335,16 @@ def pop():
     g = reg('ebp'); pri = u32(g + 0x40); pri -= (1 << 32) if pri >> 31 else 0
     key = u32(g + 0xc); key -= (1 << 32) if key >> 31 else 0
     print('POP g%x key=%d pri=%d refs=%d' % (u32(g + 0x1c), key, pri, u32(g + 0x24)))
+# the chooser: at the point where it picks, the candidate is on the stack and the cost of each register
+# is in a table indexed by register number. candidate: +0x20 the set still possible, +0x38 its
+# preference list (+0 next, +4 register record, +8 weight).
+CHCOST = 0x214f10
+def s32(v): return v - (1 << 32) if v >> 31 else v
+def ch():
+    g = u32(reg('esp') + 0x20)
+    own = ['%s:%d' % (REGS.get((u32(p + 4) - (BASE + REGTAB)) // 0x60, '?'), u32(p + 8)) for p in chain(u32(g + 0x38), 0, 20)]
+    cost = ['%s:%d' % (REGS[r], s32(u32(BASE + CHCOST + 4 * r))) for r in (1, 2, 3, 4, 6, 7, 8) if u32(BASE + CHCOST + 4 * r)]
+    print('CH g%x cost=%s own=[%s] set=%s' % (u32(g + 0x1c), ' '.join(cost), ','.join(own), regset(u32(g + 0x20))))
 def regions():
     sp = reg('esp'); BI = blockindex(); C = {}
     if last_ev[0]: print('EV FAIL %s' % last_ev[0]); last_ev[0] = None
@@ -417,6 +449,7 @@ def arm_split():
     for off, tag in ((0x43e, 'SPILLDEFER'), (0x46a, 'DEFER'), (0x485, 'UNCOL'), (0x524, 'COLOR'), (0x536, 'CHOSEN')):
         At(at('Color', off), ev(tag))
     At(at('Color', 0x401), pop)
+    if os.environ.get('C2_CH'): At(at('ChoosePhysReg', 0x2aa), ch)
     if os.environ.get('C2_SC'):
         At(at('Spillcosts'), sc_entry); At(at('Spillcosts', 0x1067), sc_block)
     At(at('InsertAdditionalSplits', 0x2be), regions)

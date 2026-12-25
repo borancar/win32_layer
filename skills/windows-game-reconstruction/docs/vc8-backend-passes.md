@@ -30,12 +30,17 @@ down to the allocator's arithmetic: the order key of the colouring loop is
 known exactly and can be predicted per block, the residue is a second
 candidate for one variable (a copy whose definition does not dominate its
 uses) plus a WINDOW of two keys, and forcing the keys into that window
-gives the image byte for byte. No source text lands in the window yet, so
-that port is still open and nothing of section 4 has a match resting on
-it. The rotation (section 1) has closed
+gives the image byte for byte. That port is now closed BY A STEERING
+DEVICE: two no-code tests in two later blocks lower the copy's key and
+the keys of its rivals together (section 4, 'A device that lands in the
+window'). It is a match by device, on top of two statements placed for
+their allocator effect; what the original had there is still unknown.
+The rotation (section 1) has closed
 two ports without a device: a dead arm that still takes its picks, and two
 values that were named, not picks. The scheduler explains its residue and
-says what cannot be the cause; its port is open. What
+says what cannot be the cause; its port is open, and its residue is now
+one number: forced priorities give the image inside a window of one unit
+of (path + successors) (section 2, 'The what-if on priorities'). What
 all four buy is the end of blind respelling: a residue is stated as 'this
 pass, this decision, this input'.
 
@@ -290,6 +295,27 @@ The edge weight is the producer's latency on a true register dependence (1
 for a load, 2 for an `add r,[m]`), 1 on a store followed by a load of
 exactly that symbol, 0 on every other edge.
 
+**The terms, exactly.** Read from the routine and checked against every
+node of one function's dump: the priority is a sum of node flags and
+counts, each shifted by an amount from a per-processor table. With the
+table of the build measured:
+
+| term | value |
+|---|---|
+| the flag setter of the block's branch (node flag 2) | 0x800000 |
+| a load (flag 4) | 0x8000 |
+| the longest path to the block end | 0x400 each |
+| the node's outgoing EDGES (a control edge counts) | 0x400 each |
+| on the block's longest path (flag 1), a store (flag 8) | 0 in every node dumped (the second has a term for one instruction class only) |
+
+The routine then copies the sum into a SECOND field of the node, the
+working priority, and the selection loop compares that copy. A routine
+behind it can reset the copy from the static field (its conditions were
+read, not exercised). Ties go by original order. The path of a node is
+1 + the largest (successor's path + edge weight), so one unit of the sum
+is one more dependent in the chain behind a node, one more edge out of it,
+or one edge on that chain with weight 1 where the rival's has weight 0.
+
 **It is a cycle simulation.** Each cycle the scheduler walks the ready list
 in (priority, original order) and takes the first node whose execution unit
 is free and whose earliest cycle has come. In the build measured every pick
@@ -339,6 +365,42 @@ from when the image's own instructions give our order):
 - one more successor of one of them (an instruction in front of the call
   that uses or redefines its register).
 
+**Two intrinsics are control points that emit nothing.** `__annotation(L"x")`
+and `_ReadWriteBarrier()` (declared `extern "C"` and named in `#pragma
+intrinsic`) each become a node of their own with the control-point flag:
+every earlier node of the block gets a control edge to it, every later one
+an edge from it, and the object has the same length (the same instruction
+count in ten texts). So the second item of the list can be TESTED from
+source, as a locator: put one between two statements and read the
+schedule.
+
+- *What it does:* everything written in front of it is scheduled in front
+  of it, everything behind it behind. Both intrinsics gave the same code
+  at four of five positions.
+- *What it cannot do:* exchange two instructions against statement order;
+  and it does not leave a SHRINK-WRAPPED SAVE where the image has it. The
+  save of a callee-saved register that is placed in a block (not in the
+  prologue) is a pseudo instruction at the head of that block and an
+  ordinary node: an anti edge to the first definition of the register,
+  stack edges to the pushes, no load bonus. It therefore sinks below every
+  ready load (`mov edi,[..]; mov ebx,[..]; push ebp; mov ebp,[..]`). Which
+  BLOCK gets the save is decided before scheduling, from which blocks use
+  the register and whether all of a block's predecessors do (read from the
+  placement routine); a control point is neither a block boundary nor a
+  register use, so it never moves the save to another block. Inside the
+  block the save stays in FRONT of the control point: with the control
+  point leading the block's statements the save is pinned at the block's
+  top, above loads the image has in front of it.
+- *Evidence:* one port, base 2 lines; two intrinsics at five positions of
+  an inline copy constructor expanded into the block: 4, 4, 6, 6 and 14
+  lines (one position 4 against 14 between the two intrinsics). The dump
+  shows the node (flag 0x20, control edges both ways) and the save in
+  front of it. *Confidence:* measured on one block; no match.
+- *Use:* a block whose image has loads ABOVE a shrink-wrapped save, or two
+  loads against statement order, held no control point among them when it
+  was scheduled. That closes the second item of the list for such a block
+  in ten compiles; do not sweep barriers further.
+
 Ruled out as sources of the first on one port (2 lines, two exchanged
 loads, **open**): an unreferenced user label behind the first load (a user
 label is no control point and is taken out of the graph), `do { } while
@@ -360,12 +422,67 @@ instructions present at scheduling time are only prologue, epilogue, entry,
 exit and block markers, the EH state push, the switch and inline-asm
 markers.
 
+**The what-if on priorities: the residue as a window of one number.**
+`C2_MODE=sched C2_FN=<n> C2_PBLOCK=<k> C2_PRIO='<seq>:<hex>;...'` overwrites
+the priority of single nodes when the block's graph is complete and lets
+the compiler run on.
+
+- **Write both fields:** the static priority and its working copy.
+  Measured: the static field alone leaves the object unchanged (the copy
+  was already made); the copy alone worked on the block tried, but it can
+  be reset from the static field.
+- *On the open port* (two exchanged loads, 2 lines): the first load of a
+  pointer chain `g->m` has 0xbc00 (path 13, two edges), the member load the
+  image has in front of it 0xb800 (12 + 2), original order member first.
+
+  | forced | object against the image |
+  |---|---|
+  | chain load 0xb800, 0xb400 or 0xb000 | identical (135 of 135 instructions) |
+  | chain load 0xac00 or lower | 4 lines: it ties with three other loads and goes by original order |
+  | member load 0xbc00 or higher, chain unchanged | identical |
+
+  So the window is: the chain's first load at (path + successors) 12 to 14
+  where ours has 15, or the member load at 15 or more where ours has 14.
+  ONE unit, and nothing else in the function differs.
+- *Where the unit sits:* both loads have two edges (their dependent and
+  the call, the second a memory edge). The chain's path is one longer
+  because its dependent is a load that feeds the call in a register (edge
+  weight 1), and the member's dependent is a store into an outgoing
+  temporary (weight 0 into the call). The image's block therefore had the
+  chain one shorter, or one more edge out of the member load, with the
+  same final bytes.
+- *What does not supply the unit* (same port, each compiled; 2 lines
+  unless noted): the copied member declared as a full-width bit-field,
+  `unsigned`, `long`, `mutable`, `__w64`, aligned, inside an anonymous
+  struct or union; an empty destructor or a user copy constructor on
+  either record; the global DEFINED in the unit, `selectany`, `static`
+  with a setter, in an anonymous namespace, in a data or bss section of
+  its own, `allocate`d; `const` in a read-only section of its own: 6;
+  `volatile` on either operand, by declaration or by cast: over 100.
+- **No-code devices cannot supply it either, alone or in pairs.** A device
+  that leaves no instruction leaves no node, and the priority is made of
+  nodes and edges only. Swept on the same block: 1,115 single devices at 15
+  points of the block's statements and of the two inlines expanded into it
+  (dead reads and copies, self-assignments, address-taking, empty-arm and
+  both-arms tests, a dead local), 1,030 compiled, 702 inert, the rest
+  worse; 50,784 pairs with at least one non-inert member: none below the
+  base, 33 back at it; a random 20,000 of the 246,051 pairs of two inert
+  devices: 19,991 inert, one worse, none better. With the 67,000 single
+  variants of the round before (`rewrite-search.md`, 'Template sweeps over
+  structure'), that closes the device route for a scheduler residue: TWO
+  INERT DEVICES STAY INERT here, unlike reference counts, where two halves
+  add up.
+- A forced object is evidence, never a result ('The forced experiment').
+
 **Working it.** `C2_MODE=sched C2_OPERANDS=1` prints each block's nodes with
-priority, path, successor count, original order and edges. Find the block
-(grep the operands), read the two nodes, and state the residue as 'node A
-needs path + successors one higher (or B one lower)'. Then look for the
-source form that gives A one more dependent instruction in that block with
-the same final bytes; if none exists, stop.
+priority, path, successor count, original order, flags and edges (kind and
+weight). Find the block (grep the operands), read the two nodes, and state
+the residue as 'node A needs path + successors one higher (or B one
+lower)'. FORCE that statement before anything else (`C2_PRIO`): ten runs
+give the window and prove the block is otherwise right. Then look for the
+source form that gives A one more dependent instruction, or one more
+edge, in that block with the same final bytes; if none exists, stop. Do
+not sweep devices at it.
 
 ## 3. The late head merge of two arms
 
@@ -761,7 +878,24 @@ as it comes off the worklist.
   neighbours: a neighbour with priority 1 or more adds weight to ITS
   preferred registers, and a register that is a neighbour's ONLY remaining
   choice gets that neighbour's priority times 100. A candidate therefore
-  avoids the register its long neighbours still need. *(read)*
+  avoids the register its long neighbours still need. *(read, then
+  measured: `C2_CH=1` prints the cost per register at each pick)*
+- **So a first-round candidate cannot take the last register.** Late in
+  round 1 the long candidates that conflict with everything coloured so
+  far have one register left, the same one, and each adds 100 times its
+  priority to it.
+  On the function read the costs stood at 18,900 for that register and 0
+  for the other when a short candidate with BOTH in its set had its turn,
+  just in front of the trigger: it took the other. The trigger itself took
+  the pressed register only because nothing else was in its set (cost
+  18,000, one choice). In round 2, with the long candidates split, the
+  same register cost 1,000 to 1,900. Consequence for a residue 'two values
+  hold each other's callee-saved register': if the image has the short
+  one in the register the long ones needed, the short one was NOT coloured
+  in round 1, whatever its neighbours were. Move it behind the trigger
+  (its key), not its preferences.
+- The candidate's own preference weights are subtracted from the same
+  cost (a candidate with weight 10 on `ecx` showed -9 there). *(measured)*
 - A candidate copied to a physical register prefers it (a result copied to
   `eax` at the exit takes `eax`). *(read off events)*
 - With both free and no neighbour pressing, a call-crossing dword took `ebp`
@@ -945,8 +1079,92 @@ the first costing pass and lets the compiler run on.
   the image has.
 - What was NOT found: a codeless source change that raises the trigger's
   key by 3. Its range and the N of the blocks it crosses come from
-  instructions the image fixes. Open.
+  instructions the image fixes. Still open; the port was closed from the
+  other side (next entry).
+- **A window read off forced keys holds for the forced text only.** The
+  row '`m` -15 or lower: 515 bytes' was read as 'lowering `m` is closed'.
+  It is not: forcing moves ONE key, a source change that lowers `m` lowers
+  every candidate that crosses the same blocks, the round-2 rivals that
+  made the row fail included. Test the change itself.
 - A forced-key object is evidence, never a result.
+
+**A device that lands in the window: two candidates lowered together.**
+
+- *Symptom:* as in the entry above. A short candidate (here the copy `m`)
+  is coloured just in front of the trigger and takes the register the
+  image gives to a flag's late piece; the two hold each other's
+  callee-saved register over one late stretch, 24 bytes, same length. The
+  trace shows key(`m`) above key(trigger) by 14.
+- *What fails, and why:* `m` forced below the trigger alone. `m` then
+  waits for round 2, where the flag's late piece (key -2) takes the free
+  register first, as wanted, but a constant's late piece (key -54,
+  priority 3, no home: a held constant) is popped in front of `m` (-57)
+  and takes the other one:
+  `m` is split again. `m` has to go down AND that rival with it.
+- *Source form:* the both-arms test of several values (`vc8-regalloc.md`,
+  'The weight dial'), used for its BLOCKS and not for its weight, twice:
+
+  ```
+  #define TESTS4(v, k, S) if ((v) != (k) && (v) != (k) + 1 && (v) != (k) + 2 && (v) != (k) + 3) { S } else { S }
+  ...
+  TESTS4(a, 0x61, done_a = 1;)      /* in the body of one late handler */
+  ...
+  TESTS4(a, 0x61, done_b = 1;)      /* in the body of another */
+  ```
+
+  The arms merge and the tests go: no instruction. While the keys are
+  computed each test is a block that references `v` (and the constant,
+  once it is a candidate), so every candidate that crosses the site
+  without a reference loses that block's N.
+- *Choosing the blocks:* inside the stretch that BOTH candidates to be
+  lowered cross (the copy and its round-2 rivals: read their ranges off
+  the `EV` lines as call counts), and OUTSIDE the trigger's range, so that
+  the trigger's key does not move. Statement bodies of the late handlers
+  did; any two of the four tried gave the image (five pairs, all 0), with
+  a store or a call as `S`.
+- *Choosing the variable:* a FREE one: a value the function holds in a
+  register from end to end and colours first whatever happens (here a
+  parameter with the highest key of the function; the device raised it
+  from 47 to 91 and nothing followed). Not free, and measured: another
+  parameter that is a short candidate in those blocks (96 and 331 bytes),
+  the variable the copy is made from (497 bytes), the flag the stretch
+  tests (folded: the path knows its value; no block, key unchanged).
+- *Choosing the constants:* values the function uses NOWHERE else and does
+  not hold in registers. The stock form of the device tests 3, 4, 5, 6.
+  The function held small constants in registers and one of them WAS the
+  trigger candidate: the shared constants added references to it, it grew
+  from a short candidate (ten calls, key -56, priority 1) into one that
+  spans the function (key -109, priority 66), and everything recoloured
+  (2,030 of 2,807 bytes) at each of four sites. With 0x61..0x64 the
+  trigger's key stayed at -56 in every text.
+- *Choosing the count: it is a dial with two stops.* One site: key(`m`)
+  -42 to -48 or -50, still above the trigger, object unchanged. One site with
+  eight tests: -54, unchanged. Two sites of four: -70 (not twice one site:
+  a constant tested at two sites becomes a candidate itself, deferred to
+  memory at once, and raises N in every test block), the flag's late piece
+  -2 to -21, and the held constants' pieces over the stretch come out
+  with negative priorities and are deferred. Round 2 then gives the flag's pieces the
+  free register and `m` the pressed one: the image, 0 of 2,871 bytes.
+  Three sites: `m` at -76, but a piece of another variable (key -74,
+  priority 40) now comes first and takes the register: 1,544 bytes.
+- *Predict it:* `c2-keys.py` on the trace of each variant, the copy, the
+  trigger and every candidate with a range in the stretch; a variant whose
+  trigger key moved is wrong before it is scored.
+- *Evidence:* one port (a dispatcher of about 180 blocks), 24 bytes to 0;
+  about 50 texts in two rounds, each with its split trace; the chooser's
+  costs traced on the base and on the final text.
+- *Confidence:* **number win** *(one match, by a steering device; mark it
+  in the source)*. It is not source: no programmer wrote two tests of a
+  parameter against 0x61, and the text still carries the redundant `else`
+  and the conditional copy, both placed for their allocator effect. What
+  it establishes about the original is weaker than a form: the late
+  stretch held MORE BLOCKS (or blocks with more candidates) than our text
+  when the keys were computed, at two handlers or more, and they left no
+  code. Candidates not tried: handler bodies that were inline functions
+  with their own tests, assertions compiled out late.
+- *Method note:* the device is only worth trying once the residue is a
+  window of named keys. As a blind sweep the stock form at four sites
+  wrecked the function four times and said nothing.
 
 **Not the cause, same pieces** (one port): the body behind the tests, even
 removed; the spelling of a call in the tests; one `&&` chain against nested
@@ -1072,6 +1290,14 @@ Rules for the method:
   (`C2_KEYADJ`, section 4). The key what-if is the cheapest of all: no
   sweep over blocks, two integers, and it returns a window instead of a
   yes or no.
+- A scheduler priority can be forced (`C2_PRIO`, section 2): write the
+  static field and the working copy, and sweep the value in steps of
+  0x400 until the object changes on both sides. The result is a window in
+  units of (path + successors).
+- **A window from a forced run is the forced text's window.** A source
+  change moves several inputs at once (every key that crosses a block,
+  every node of a chain); a bound that a single forced value hit can move
+  with them (section 4, 'A device that lands in the window').
 - **A target inferred from a trace is a hypothesis until it is forced.**
   'This candidate must come behind that one' was read off the events,
   swept at with 200 texts, and was half wrong; ten forced runs gave the
@@ -1103,7 +1329,8 @@ Rules for the method:
 |---|---|---|
 | `regassign` | `I` per instruction visited, `RA pref\|rot reg= next=a->b tmp=` per coloured temporary | section 1 |
 | `deleted` | `DEL` per rotation-coloured definition removed afterwards, with its neighbours | hidden steps; run it over every unit of a tree for a survey |
-| `sched` | `G` per block, `N` per node: priority, path, successors, order, edges | section 2 |
+| `sched` | `G` per block (numbered within the function), `N` per node: priority, path, successors, order, flags, edges with kind and weight | section 2 |
+| `sched` with `C2_PBLOCK=k C2_PRIO='seq:hex;...'` | `PRIO seq=<n> old -> new`: the node's static priority and working copy overwritten in block `k` of function `C2_FN` | the what-if on priorities |
 | `select` | as `sched`, plus `SEL` per candidate of each cycle: cycle, priority, earliest cycle, unit verdict (`ffff` not taken) | section 2, the cycle simulation |
 | `headmerge` | `T` per attempt with the arm's head, `M` per pair compared, `CC` flag-setter verdict | section 3 |
 | `force` | as `headmerge`, plus `FORCED different` | the forced experiment |
@@ -1115,6 +1342,7 @@ Rules for the method:
 | `split` (always) | `POP g<n> key= pri= refs=` per candidate taken off the worklist; `EV FAIL` when the chooser returned nothing | the loop's order, the trigger, who was never reached in a round |
 | `split` with `C2_SC=1` | `SC n` per costing pass, `SB b<n> N= w= dead=[...] live=[...]` per block | the order key; summed by `tools/c2-keys.py` |
 | `split` with `C2_SC=1 C2_KEYADJ='g:d;g:d'` | `KEYADJ g<n>`: `d` added to the key of candidate `g` (hex number) in the first costing pass | the what-if on keys |
+| `split` with `C2_CH=1` | `CH g<n> cost=<reg>:<n> ... own=[...] set=<registers>` per candidate the chooser is entered for | which register is pressed, and by how much (section 4, 'Which register the chooser takes') |
 | `split` with `C2_USED=b`, then `C2_WADDR=<address>` | `US b<n> watch=<address> used=`; in the second run `WW <routine+offset>` per write to that address | who writes a block's used set |
 
 ```
@@ -1164,7 +1392,13 @@ candidate lists or the referenced flag moved in another build); a
 `KEYADJ` line must be followed by an `EV` line of that candidate with the
 shifted key; and a `C2_KEYADJ` of 0 must write the plain compile's object.
 Candidate numbers are per run and per text: take them from the same
-text's unforced trace.
+text's unforced trace. For `C2_PRIO`: take the block number and the
+`seq` from an unforced `sched` run of the same text, a `PRIO` line must
+print, forcing a node to its own priority must write the plain compile's
+object, and a load forced below every other node of its block must move
+in the listing. For `C2_CH`: the candidate coloured by the trigger event
+must show a set of one register, and a candidate with a register in `own`
+must show a negative cost there when no neighbour presses on it.
 
 ## Limits and open points
 
@@ -1188,21 +1422,24 @@ text's unforced trace.
   floor piece that takes the register when the copy's key is forced too
   low (seen in the trace, not identified).
 - The chooser's preference among free callee-saved registers was read in
-  part and otherwise observed on one function.
-- Open on that port, restated: a codeless source change that raises one
-  small constant's key by 3 (or whatever the original had that put the two
-  keys in the window), and the natural construct behind the two statements
-  that are placed for their allocator effect (the redundant `else`, the
-  conditional copy). Leads not worked: one construct at that source point
-  that explains both; a form of the copy's condition that lowers its
+  part and otherwise observed on one function; the cost of a pressed
+  register was measured there (`C2_CH`).
+- That port is closed by a device (two no-code tests in two late blocks).
+  Open behind it: the natural constructs behind all three steering texts
+  (the redundant `else`, the conditional copy, the two tests). Leads not
+  worked: one construct at that source point that explains the first two;
+  handler bodies that were inlines with tests of their own, which would
+  explain the third; a form of the copy's condition that lowers its
   priority the way `!= 1` raised it.
 - The survey's causes for the vtable-load, merged-arm and copy cases were
   read off the allocation context, not confirmed one by one.
 - The scheduler's bonus for flag setters and the handling of blocks cut at
   0x50 instructions were read, not exercised.
 - Open: the source form that gives a load one more dependent in its block,
-  or a block boundary behind it at scheduling time (section 2; forcing a
-  boundary there under gdb to confirm it gives the image was not done); a
+  or a block boundary behind it at scheduling time (section 2). The
+  priority has since been forced there and gives the image inside a window
+  of one unit; a control point between the loads is ruled out, and so are
+  no-code devices, singly and in pairs. Also open: a
   hidden step without a cell in a window with no indirect store, virtual
   call or branch. CLOSED since: the form that leaves an argument-area `sub`
   unmerged while the call's loads merge (two consecutive `if` statements,

@@ -378,6 +378,28 @@ object). The alternatives are structures read from the image, not expression spe
   per device beside the hits, and treat a device with only failures as untested. With the fix the first sweep
   inside an accessor's body located a residue that had stood for several rounds (`vc8-backend-passes.md`, section 1,
   'A dead arm still takes its picks').
+  - *The same loss from a LATE include.* A tool that places its prelude 'behind the includes' by looking for the
+    LAST `#include` line fails on a unit with an include further down (a header pulled in behind the function under
+    test, in front of a later one): the prelude lands behind every body the sweep edits. Symptom: an unusually low
+    compile rate (977 of 5,719 on the unit where it was noticed) and whole device families missing from the hits
+    while the families that need no declaration look normal. With the prelude in front of the first include the same
+    sweep compiled 8,948 of 27,733, and every remaining failure was the expression's own (not in scope in that body,
+    a type name or a record as the operand). The full re-run on that unit (33 devices, among them empty-arm tests,
+    two consecutive `if`s on one condition, empty `else` arms, and a device inside an arm that is dead at one
+    expansion site only; other base texts; 13 spellings of a test the path already decides) came to 67,483
+    variants, 26,555 compiled, none below the base: a negative result that now counts, where the earlier one did
+    not.
+  - **Print compiled / failed PER DEVICE with the error codes, every run.** 'Undeclared identifier' on the device's
+    own name means the prelude; on the expression it means scope and is expected. A device with no compiles was not
+    tested, and a round's 'nothing found' may only be quoted for the devices that have a count.
+- **Pairs of no-code devices at a SCHEDULER residue: two inert ones stay inert.** On a 2-line residue of two exchanged
+  loads, 1,030 compiled single devices at 15 points gave 702 inert and the rest worse. All 50,784 pairs with at
+  least one non-inert member: none below the base. A random 20,000 of the 246,051 inert-with-inert pairs: 19,991
+  inert, one worse. Devices that leave no instruction leave no node in the scheduler's graph
+  (`vc8-backend-passes.md`, section 2), so there is nothing for a pair to add up. This is the opposite of residues
+  that are COUNTS (references, weights, cell order: 'Search PAIRS of both-arms sites', below), where two halves that are neutral or worse
+  alone give 0 together. Decide which kind the residue is first; for the scheduler kind force the priority
+  (`C2_PRIO`) and skip the pair product. *(one port, measured; no match)*
 - **Check the objective before an anneal or a climb.** Three checks, each cheaper than the run: (1) the score of
   the known reference (a matched sibling, a device zero) is 0 under the objective and the start text's score is
   what the hand count says; (2) when the moves were chosen by a MODEL (single-lever effects added up), a dozen
