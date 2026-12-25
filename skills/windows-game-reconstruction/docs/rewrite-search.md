@@ -262,6 +262,23 @@ object). The alternatives are structures read from the image, not expression spe
 - **Sweep first references for a reload pair.** Initialise each local at its declaration, at the top of the block and at the
   top of the function, singly. A dead initialiser leaves no code, so the instruction count must not change; when it does
   (a kept float store), discard the text.
+  - *Automated, over every local.* Per local (plain declarations, declarations without an initialiser, `for` counters): a
+    zero initialiser hoisted to the function top, to the top of the enclosing block, written in place, and put in front of
+    every earlier declaration; the bare declaration moved the same ways; class-typed locals as `T x = T();`; and the inverse,
+    a zero or unset declaration SUNK to its first assignment. Then ordered pairs of these, and every ordered triple of scalar
+    locals at the top. Ten workers gave about 50 texts a second; each result row holds the edit's tag, the raw and
+    register-blind figures, both instruction counts and a hash of the diff, so distinct codes can be counted.
+  - *Control first.* Run the tool on the text of a function as it was BEFORE a known match of this kind and require that it
+    finds the match. Then a null result is a result.
+  - *Exhaustion.* About 76,000 texts on ten parked ports (some 9,000 rejected by the compiler): none below its base. Count the
+    distinct codes per port: ONE code for every text means the lever is inert and the residue is not a reload order of
+    locals (three ports, and the triples of two more); 26 to 850 codes, all worse, means the lever moves code and the base
+    already has its best setting. Do not run the pass again on these shapes; it is worth one run on a NEW port with an
+    exchanged reload pair.
+- **Stand-alone micros beside the port.** A fifteen-line function that keeps only the construct in question compiles in
+  about 30 ms and answers one question per compile (which of two values is reloaded first; which operand a product loads).
+  Two rounds settled three rules with some 340 micros where 60,000 texts on the port had moved nothing. Print, per
+  variant, the few instructions in question, not a figure.
 - **Cross a context with a spelling.** A callee's body, a header or a type that is inert on the tuned text goes into the grid
   again beside the natural text: one match needed both; the body alone was inert and the text alone was worse than the tree.
 - **Print a site signature on every line of a sweep.** One letter per site (the site's instructions equal the image's)
@@ -474,6 +491,12 @@ object). The alternatives are structures read from the image, not expression spe
   | returned expression by loop body by callee body in view (48 texts) | 1 | 37 -> 0; the matched twin lost its device |
   | dead initialisers against a reload pair | 3 | 1 match (10 -> 0), 1 closer (33 -> 31), 1 inert (x87) |
   | exits, copy variables, test spellings and dead locals against an x87 reload list (about 1,300 texts) | 1 | 0: the list never moved |
+  | the automated first-reference pass: initialisers and declarations hoisted, sunk, in pairs and triples (about 76,000 texts) | 10 | 0; 3 wholly inert; the control match rediscovered |
+  | an inline wrapper returning an address-taken local by value, by callee body in view, by how the record is built (about 420 texts, 250 micros) | 1 | cause of the x87 reload list found: 4 lines of a wrong structure -> 12 of the right one, not applied |
+  | product operand order behind that wrapper: dead-local dials, expansion parameters, record and operator forms (about 330 texts, 90 micros) | 1 | 0: rigid across the arena border; three near texts, each wrong elsewhere |
+  | a both-arms test with a branch in each arm, in each handler block, by condition (about 110 texts) | 1 | one block exact with the plain spelling, raw figure worse; not applied |
+  | all sites of an inlined accessor listed from the image, forms crossed on a matched sibling (about 125 texts) | 1 (+1 test bed) | 0 lines gained; a one-member lead refuted |
+  | one named record copy of two members; orders of six statements; constructor and call spellings (about 560 texts) | 1 | 31 -> 21 raw with the copy (72 texts, one code), register-blind worse; the orders 0 |
   | structure read from the listing, on functions ported for the first time | 14 | 14 matches, no device kept |
 
   A new dial closes the function it was found on and one or two more, then nothing. The dials themselves came from
