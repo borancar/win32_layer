@@ -1,0 +1,316 @@
+# VC8: the operand order of commutative operations `[vc8]`
+
+Referenced from `SKILL.md` and from the symptom index of `byte-matching.md`.
+Read it when the residue of a port is which operand of an `fmul`, `fadd`,
+`add`, `imul`, `and`, `or` or `xor` is loaded first (`fld A; fmul B` against
+`fld B; fmul A`, the order of two products in a sum, `add r,[m]` against the
+mirrored pair), and before any dead-local dial, cast sweep or permutation of
+a sum.
+
+The rule below is not inferred from outside. It was read out of the
+compiler's back end with the vendor's public symbols and confirmed by dumping
+the keys from the running compiler ('How it was found'). It replaces the
+empirical laws collected over many rounds in `byte-matching.md` (the node
+counter, the symbol key, the chunks of 32, the periods of 8 and 4, 'the newer
+symbol first', the dials); 'What it explains, and what it refutes' maps each
+of them. Measured on one build, `c2.dll` 14.00.50727.762 at
+`/O2 /Gy /GR /EHsc`; for another build repeat the method, do not assume the
+constants.
+
+**Status.** The rule predicted four experiments before they ran and explains
+every recorded law. It has not yet closed a port by itself: on the two ports
+it was applied to, the residue is now stated as inequalities between keys
+(one went 84 -> 66 lines by a predicted change), and what is missing is a
+symbol population, not a spelling.
+
+## The rule
+
+The back end canonicalises every commutative node in one routine (public
+name `OptLeftWeightTree`): the node's operands are sorted with a STABLE merge
+sort, DESCENDING by a 32-bit key stored in each operand node. The first
+operand after the sort is the one loaded first (`fld A; fmul B`). The written
+order survives only a tie. Sorted: add, multiply, and/or/xor, two more
+commutative opcodes and the commutative intrinsics; subtraction is not.
+
+```
+key = depth << 24 | count << 16 | hash16
+```
+
+- **count**: a symbol or memory leaf 1, a constant 0, an operator 1 + the sum
+  of its operands' counts.
+- **depth**: a leaf 0; an operator starts from its first operand's depth, and
+  a later operand of equal depth adds 1 (it reads like a register-need
+  number).
+- So the HEAVIER subtree goes first, before any hash is looked at; among
+  operands of equal depth and count the hash decides.
+- **hash of an operator** = (sum over operands i of `hash_i << (i & 7)`) +
+  (opcode - a base), 16 bits, the operands taken in their sorted order. In
+  practice: a conversion adds 0x1d to its operand's hash, the parenthesis
+  node 0x20, `a + b` is `h1 + 2 * h2 + 0x31`, `a * b` is `h1 + 2 * h2 + 0x33`.
+  It WRAPS at 16 bits: a sum of large hashes is small, so the order of two
+  terms is not monotonic in the keys of their leaves.
+- **hash of a constant**: its value.
+- **hash of a plain symbol** (parameter, local): its symbol key rotated left
+  by 5 in 16 bits, that is `symkey * 32` below key 0x800; key 0x800 wraps
+  to 1.
+- **hash of an optimizer temporary** (a common subexpression, a hashed
+  address): `symkey << 6`.
+- **hash of a memory leaf `[base + off]`**: `off + 8 + (hash(base) << 8)`, in
+  16 bits. Of the base only a few bits survive: with a plain symbol as base
+  the low THREE bits of its key (`(key & 7) << 13`), with an optimizer
+  temporary as base the low TWO (`(key & 3) << 14`).
+- **A leaf whose symbol or base is a temporary defined by a tree takes that
+  tree's key.** Before global optimisation a member read `p->m` at offset
+  `off` is `[t]` with `t = add(p, off)`, so its key is that of the `add`:
+  count 2, hash `32 * key(p) + 2 * off + 0x31`. A read at offset ZERO has no
+  `add`: it is a plain memory leaf, count 1, and so ranks below every read at
+  a non-zero offset whatever the symbols.
+
+**Symbol keys.** A symbol's key is `pool number * 32 + slot`. The allocator
+keeps separate pools of 32 per symbol class, and hands out pool numbers on
+demand from ONE counter, so the classes interleave:
+
+| class | holds |
+|---|---|
+| 0 | optimizer temporaries and the temporaries of hashed expressions |
+| 1 | user variables, parameters, the symbols of inline expansions, the per-field symbols of aggregates |
+| 2, 3 | other kinds (not operands in what was measured) |
+
+Class-1 keys are given in this order: the parameters first (the last
+parameter gets 1; in a member `this` comes first); then each variable at its FIRST
+REFERENCE while the function's statements are read (an initialiser is a
+reference; a declaration without one is not); then the symbols of each inline
+expansion, in expansion order; then the per-field symbols of aggregates that
+were only reached through `this` or references, in one batch after inlining,
+in site order (the first field is the aggregate's own symbol, created when
+the aggregate was; the others come in this batch). The fields of a local
+record get theirs at the first DIRECT reference; they become late symbols
+only when every access in front goes through inline members. When a class
+fills its pool, its next pool takes the next free pool number, behind
+whatever the other classes took meanwhile: one more symbol can move every
+later symbol of its class by a whole pool or more.
+
+**Two passes.** The sort runs twice per statement. Before global optimisation
+the operands are still `[t = add(p, off)]`, ordered by base keys and offsets
+as above. After it the addresses are hashed-expression temporaries: the
+operand `c[k]` is then a memory leaf on a class-0 base, and what is left of
+the base is its key modulo 4, that is the number of fresh class-0 allocations
+made before the hash entry of `p + off`, modulo 4. That number depends on how
+many hash entries the function makes before the expression's first
+occurrence (in a micro a float member read through a pointer and widened
+made four, an operator one; the `hash` dump shows them one by one). **The second pass decides the
+emitted order.**
+
+**What is a node, and what is not.**
+
+- NO node, so no effect on any key: a `(double)` cast on a float operand, the
+  written order of two factors, the written order of the terms where it does
+  not change which pairs form a node, float against double products. 35
+  spellings of one projection gave one tree and one code.
+- A PARENTHESIS NODE (count + 1, hash + 0x20, one more pair of hash entries):
+  explicit parentheses round a subexpression, the result of an inline
+  function (a getter, an identity, a product helper), a cast to float of a
+  computed value, a named `double` local that is forwarded. Round a plain
+  named float local the node vanishes: `(d) * t`, `(float)d * t` and
+  `Id(d) * t` order as `d * t`.
+- The parenthesis node acts twice: it adds 1 to the count of its subtree
+  (which then goes first against a sibling of the same shape), and its hash
+  entries shift the class of every hashed address created behind it.
+- Two plain float locals: the one with the larger class-1 key, the one
+  referenced later, is loaded first.
+- Association is kept. `(a + b) + c` and `a + (b + c)` are different trees;
+  only the operands of one node are sorted.
+
+## What it explains, and what it refutes
+
+| older law (`byte-matching.md`, section 13) | what it is |
+|---|---|
+| 'the heavier subtree is evaluated first' | exact: depth, then count, compared before the hash |
+| 'a dereference at offset 0 weighs less than any member' | a read at offset zero has no `add` tree: count 1 against 2 |
+| the symbol key `16 * idx(p) + off`, larger first | the first-pass key `32 * key(p) + 2 * off + 0x31`; `idx` is the class-1 symbol key |
+| 'symbols are allocated in chunks of 32', figures with period 32 in the dead-local count | the pools; the period marks a symbol crossing into its class's next pool |
+| 'offset-zero operands compare with period 8' | only the base key's low three bits reach a memory leaf's hash |
+| the node counter, 'key `N & 3`', the cost table of fillers | the second pass: the class of a hashed address is the count of class-0 allocations in front, modulo 4; the 'costs' are hash entries per statement |
+| 'locals count by first assignment, parameters right to left', 'a dead or unreachable first assignment counts' | class-1 keys are given at first reference while the statements are read; dead code is read too |
+| 'the newer symbol is loaded first, across three arenas' | larger hash first: caller symbols, then expansion symbols, then temporaries (`key << 6`) usually have growing hashes. Not a law: the hash wraps, so a symbol past key 0x800 or a temporary past key 0x400 ranks low again |
+| 'the dead-local dial', 'the dial has a position', 'a dial without position' | an initialised dead local is one class-1 symbol at its place: it shifts later class-1 keys by one and, across a pool edge, by a pool. Position matters because keys are given at first reference; the period-8 'dial without position' is the low three bits of a base key |
+| 'the dial is rigid across an arena border', 'a site no symbol count moves is missing structure' | a dial moves class-1 keys only. It cannot change a count, a depth or the class of a hashed address, and it shifts a caller symbol and a later expansion symbol together |
+| 'a named `double` puts its product first', 'a cast to float splits the tree', 'an inline getter changes the order', 'parentheses round the cast count' | one mechanism: the parenthesis node |
+| 'a copy of a parameter at the top', 'a pointer local for one side', 'a local inside the inline', 'member against free operator', 'the argument spelled per site' | each gives an operand another class-1 symbol with another key (a local ranks above every parameter; an expansion symbol above the caller's) |
+| 'dead reads of the operands' members', 'the same read through an empty inline' | hash entries and per-field symbols created early: they move hashed-address classes and field keys, which a plain dead local cannot |
+| 'the form at one site depends on what follows it' | the second pass runs on the optimised statement, where later uses decide what is a shared temporary |
+
+**Refuted or narrowed.**
+
+- 'A `(double)` widening reorders' is not a node: on float operands it
+  changed nothing in the key dump or the code. Where it was recorded as
+  moving an order, look for the parentheses written with it; re-measure with
+  the dump before relying on it.
+- 'Dead locals are inert for operand order' (an early micro result) is wrong
+  in general: they are inert only where no compared key is a class-1 key
+  that they move.
+- 'Factor order never reaches the code; term order does' holds as far as it
+  goes: neither written order is read. Term order acts only through
+  association, that is through which pairs form a node.
+- A dial that closes a function is still a device. The rule now says what it
+  stands for: that many more class-1 symbols referenced in front of that
+  point in the original (named locals, by-value temporaries, expansion
+  parameters).
+
+## Working a residue
+
+1. Dump the sort keys of the port's text (`C2_MODE=sort`, opcodes 2a7 and
+   2a5 for products and sums) and find the site. Each statement appears
+   twice; read the SECOND occurrence.
+2. Write the image's order as an inequality between the two keys: depth and
+   count first, then the hash, remembering the 16-bit wrap. Do this for every
+   wrong site and every right one; the right ones are constraints too.
+3. Decide which term has to move, and take the lever that moves that term and
+   nothing else:
+
+   | what must change | lever | dump that shows it |
+   |---|---|---|
+   | a count or depth | a parenthesis node: parentheses, an inline result, a float cast of a computed value; or another association | `sort` |
+   | the class (key mod 4) of a hashed address | hash entries in front of its first occurrence: a parenthesis node adds two, a member read several | `hash` |
+   | a class-1 key | where the symbol is first referenced; which pool it lands in; whether it is a caller symbol, a parameter or local of an inline expansion, or a late per-field symbol | `alloc` |
+
+4. Only then spell it. A dial of dead locals moves class-1 keys only.
+5. If the inequalities ask for keys that no spelling of the port's statements
+   gives, the original had another SYMBOL POPULATION with the same
+   statements, and the keys say which: operands that need keys in the first
+   expansion pool were parameters or locals of an inline (a value constructed
+   through an inline constructor puts its arguments there; a pointer or
+   reference constructor, or a maker function returning the record, does
+   not); fields that need late keys were only touched through inline members
+   until that point. State the residue that way and stop respelling.
+
+Measured examples of the steps, on one port with ten expansions of a
+projection:
+
+- Parentheses round each product of the projection (`(c1 * v.y) + (c0 * v.x)
+  + (c2 * v.z)`): predicted to add two hash entries per product, moving one
+  coefficient's hashed address from class 2 to class 0 and leaving another at
+  3, so that every site pairing that coefficient with y turns. All six did
+  (84 -> 66 lines).
+- 11 to 13 dead ints at the top: predicted from the pool edge that the field
+  symbols of four local records had to straddle; the sites turned exactly in
+  that window (84 -> 78).
+- 35 cast, factor-order and term-order spellings: predicted inert; one tree.
+- 0 to 39 dead locals on the parenthesised text: no gain, as the remaining
+  inequalities were about pools the dial cannot reach.
+- The end points as a pair built by an inline constructor from two floats:
+  the operands become the constructor's parameter symbols, in the first
+  expansion pool, the range the inequalities asked for (66 -> 52, not
+  applied: an invented class, and four instructions missing).
+
+## How it was found
+
+The method is worth more than the rule: it works for any residue that is the
+compiler's internal bookkeeping (numbering, hashing, sorting, pools), and it
+took one round where outside inference had taken dozens.
+
+1. **Fetch the vendor's public symbols for the compiler's own DLL.** A
+   Microsoft binary carries a CodeView record with its PDB's name, GUID and
+   age, and the public symbol server serves the stripped PDB under
+   `<pdb name>/<GUID><age>/<pdb name>`. `tools/pe-pdb-key.py c2.dll` prints
+   that path; fetch it from `https://msdl.microsoft.com/download/symbols/`
+   with `curl -fL`. The request carries nothing but the DLL's own debug key:
+   no project data. For the VC8 back end the PDB has about 9,700 public
+   names, 5,000 of them functions, with no types and no locals. Put the
+   download in a directory of its own, outside every repository.
+2. **Turn the names into a function list**: `tools/pdb-publics.py c2.pdb
+   <image base>` (needs `llvm-pdbutil`) prints `0xVMA=name`.
+3. **Decompile by name.** Grep the list for the pass (`Opt`, `Hsh`, `Sym`,
+   `Tup` prefixes name the optimizer, the expression hash, the symbol table
+   and the tuple builder) and decompile single functions with the name list
+   as function definitions (`kuna decompile c2.dll 0xADDR --addr
+   --define-function @fn.txt`). For this rule the reading list was the sort
+   routine and its comparison (`OptLeftWeightTree`, `OptCmpHashVal`), the two
+   key halves (`OptNodeComplexity`, `OptHashNode`), the symbol allocator
+   (`SymAlloc`, `SymAllocPool`, `SymKeyToSym`) and the hash insertion
+   (`HshInsertEntry`). Compute one key by hand from the decompile for a
+   two-line micro before going on.
+4. **Run the compiler under gdb and dump.** The PE host of
+   `original-compiler.md` is an ordinary ELF process and the DLLs load at
+   their preferred bases, so `gdb -batch -x script.py --args <host> cl.exe
+   ...` works. Start with `starti`: the DLL is not mapped yet, so set a
+   HARDWARE breakpoint on the address (a software breakpoint cannot be
+   written); for more than four sites stop once on a hardware breakpoint and
+   set software ones then. A breakpoint whose `stop` prints and returns
+   `False` costs 30 ms to 2 s a file. Check the hand-computed key against the
+   dump first.
+5. **Predict, then run.** A rule read from a decompile is a hypothesis until
+   it has predicted a result on a real port that was not known before.
+
+Nothing of the vendor's goes into a repository or into this skill: not the
+DLL, not the PDB, not the name list, not a decompiled listing. What is
+recorded is the rule, in our words, and scripts that rebuild the dumps.
+
+## Rebuilding the dumps
+
+`tools/c2-dump.py` is the gdb script, with three modes:
+
+| `C2_MODE` | line | use |
+|---|---|---|
+| `sort` | `S op ty=T KEY operand \|\| KEY operand` | every commutative node as it enters the sort, operands in the order before it; `C2_OPS=2a7,2a5` filters opcodes (2a5 add, 2a7 multiply, 291 conversion, 294 parenthesis) |
+| `alloc` | `A symkey exit caller < outer caller` | every symbol allocation: which key, and who asked (user variable, temporary, hashed expression) |
+| `hash` | `H symkey op operands` | every hash entry of the global optimizer with its temporary's key |
+
+```
+python3 tools/pe-pdb-key.py   <vc8>/bin/c2.dll            # the symbol-server path
+python3 tools/pdb-publics.py  <dir>/c2.pdb 0x10b00000 > <dir>/fn.txt
+C2_SYMS=<dir>/fn.txt C2_MODE=sort C2_OPS=2a7,2a5 \
+  gdb -q -batch -x tools/c2-dump.py --args <host> <vc8>/bin/cl.exe /nologo /c /O2 ... file.cpp \
+  | grep '^S ' > file.sort
+python3 tools/c2-sortview.py file.sort                    # the products, compact
+```
+
+In an operand, `name#K` is a symbol with key K (hex), `~` marks an optimizer
+temporary, `{...}` its defining tree, `[base+off]` a memory leaf, and the
+four digits behind an operator or memory leaf are its hash. Check the set-up
+on this micro: `void t(A *a, float *m) { use(a->f[1] * m[2]); }` with a
+struct of floats must give `add(a#2, 4)` the hash 0x79 (`2 * 32 + 2 * 4 +
+0x31`), its conversion 0x96, and the product's first operand the key
+0x01030096 against 0x0103007e.
+
+The script's breakpoint offsets, registers and node fields are those of the
+SP1 build. For another build of the back end:
+
+- `sort`: the breakpoint is the call of the merge sort inside the sort
+  routine; find the register that holds the node there. The node fields used
+  are the opcode, the kind, the key, the symbol or first-operand pointer and
+  the sibling link; read them off the decompile of the two key functions.
+- `alloc`: one breakpoint at each exit of the allocator, the new symbol in
+  the return register; the key is a field of the symbol. The exits tell a
+  fresh slot from a recycled one (a recycled temporary repeats its key).
+- `hash`: a point in the insertion routine where the entry's temporary and
+  opcode are in registers; the operand list is a global array the routine
+  fills.
+- Override with `C2_AT` and `C2_HASHOPS` (the script's header), and pass
+  `pdb-publics.py` the base the DLL really loads at.
+
+Wrap the three modes in a project script that compiles a port's text exactly
+as the build does (same flags, same include paths) and writes
+`<base>.sort`, `.alloc`, `.hsh`. Function-specific probes (which operand is a
+coefficient, which a coordinate) are regexes over the `sort` file and stay in
+the project.
+
+## Limits and open points
+
+- One build, one flag set. The pools, the opcode numbers and the hash
+  constants are the build's.
+- Classes 2 and 3 of the symbol pools were not needed and not characterised
+  beyond their existence.
+- The rule orders the operands; which x87 FORM a site then takes (`fld
+  st(n); fmul [m]` against `fld [m]; fmul st(n)`, the copy-and-multiply
+  form) is the code generator's, with the sorted first operand loaded first.
+- The base/index order of an indexed address and the order of one integer
+  `add` among siblings (`byte-matching.md`, 'The base/index order of an
+  indexed address'; `vc8-regalloc.md`, 'One commutative operation with its
+  operands the other way round') are commutative adds and so candidates for
+  the same sort. Neither was re-measured with the dump: do that before
+  another device there.
+- Still to be found on the two ports the rule was applied to: the source that
+  gives an operand's symbols an early expansion-pool key without changing
+  the frame, and a local record whose fields stay untouched by direct access
+  until behind a wrapper's expansion.

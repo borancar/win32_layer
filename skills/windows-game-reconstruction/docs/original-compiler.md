@@ -27,3 +27,11 @@ the same layer (ArmyMen2 did it for VC6 with its own shim; VC8 reuses the layer)
 - **`link.exe` is a second `vc8host` process** (`cl` cannot spawn it): compile,
   then link. A linked CRT test EXE runs. `FILE_MAP_ALL_ACCESS` has the copy
   bit; the write bit must win or link's mapped output stays zero.
+
+- **The compiler under a debugger.** The host is an ordinary ELF process and
+  the compiler's DLLs load at their preferred bases, so `gdb -batch -x
+  script.py --args <host> cl.exe ...` reads the back end's data while it
+  compiles: `starti`, then a hardware breakpoint (the DLL is not mapped yet).
+  With the vendor's public symbols for the DLL this answers questions about
+  the compiler's own bookkeeping directly (`vc8-operand-order.md`, 'How it was
+  found' and 'Rebuilding the dumps'; scripts in `../tools/`).

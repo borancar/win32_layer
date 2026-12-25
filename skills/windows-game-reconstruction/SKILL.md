@@ -165,6 +165,7 @@ Read the file for the stage you are in.
 | Byte matching: ideas with their survival status, per compiler | `docs/byte-matching.md` |
 | Typing the structs a matched port still reaches by raw offset, without losing a match (method, pitfalls, field naming) | `docs/typing-structs.md` |
 | Register allocation, per compiler | `docs/vc6-regalloc.md`, `docs/vc8-regalloc.md` |
+| Which operand of a commutative operation VC8 loads first: the back end's sort key, read from the compiler itself, and how to dump it (also the method for any other internal-bookkeeping residue: the vendor's public symbols, decompiling by name, the compiler under gdb) | `docs/vc8-operand-order.md`, scripts in `tools/` |
 | An unattended rewrite search over the unmatched functions (the loop, the safety properties, the rules with their value-preservation conditions, what it does not find) | `docs/rewrite-search.md` |
 | Linking every matched object with the original linker as a check (which copy wins, wrong call targets), and regrouping the sources into the original translation units (gates, blocked moves) | `docs/translation-units.md` |
 
@@ -204,7 +205,9 @@ instruction pattern. The register notes are `docs/vc6-regalloc.md` and
    relocations, so read the strict comparison's whole output.
 4. **On a mismatch, re-read the asm, then look the difference up in
    `docs/byte-matching.md`** (its symptom index, or grep the instruction
-   pattern) before changing the C. Read the entries tagged for your compiler
+   pattern) before changing the C. If the difference is only which operand
+   of a product or sum comes first, go to `docs/vc8-operand-order.md` and
+   dump the keys; do not permute, cast or dial. Read the entries tagged for your compiler
    first; if none fits, try the other compilers' entries as hypotheses. When
    one of those matches, add your compiler to its tag (`[vc6]` becomes
    `[vc6, vc8]`); when it fails, note that under the entry. When a family of
@@ -239,5 +242,6 @@ instruction pattern. The register notes are `docs/vc6-regalloc.md` and
 | Reference build | `ArmyMen2/Makefile`, target `hybrid` (`HYBRID_*` variables) |
 | ArmyMen2 policy and findings | `ArmyMen2/CLAUDE.md`, `docs/`, `STATUS.md` |
 | Commandos | `https://github.com/retro-foundry-games/CommandosBEL` (`game/` is the extracted GOG 1.1, build 23145) |
+| Scripts that are not tied to one game (`pe-pdb-key.py`, `pdb-publics.py`, `c2-dump.py`, `c2-sortview.py`) | `tools/`, described in `docs/vc8-operand-order.md` |
 | Changes to this skill | `CHANGELOG.md` |
 | How to contribute | `CONTRIBUTING.md` |
