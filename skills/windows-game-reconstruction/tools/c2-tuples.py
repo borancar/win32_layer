@@ -21,15 +21,23 @@
 #                       SEL cyc=<cycle> n=<node> op=<opcode> seq=<n> prio=<x> dyn=<x> early=<cycle> unit=<n> -> <verdict>
 #                     early: the first cycle the node may go in; verdict ffff: not taken in this cycle
 #          split      the global allocator's live-range splitting:
-#                       EV <COLOR reg|SPILLDEFER|DEFER|UNCOL> g<n> pri=<n> refs=<n> c<a>..c<b> <home>
+#                       EV <COLOR reg|SPILLDEFER|DEFER|UNCOL> g<n> key=<n> pri=<n> refs=<n> c<a>..c<b> <home>
 #                          every decision of the colouring loop; a globreg is located by the number of calls
-#                          in front of its first and last reference and by its home variable
+#                          in front of its first and last reference and by its home variable; key is what
+#                          the loop is ordered by (descending)
 #                       BL affected=<globregs> all=<registers>              one per bulk split, then per block:
 #                       BL b<n> c<calls> reg=<region> used=<registers> P=<predecessor blocks> S=<successor blocks>
 #                       NL <n> g<n> b<n>/c<calls>:<flags> ...                with C2_VAR=<home variable, as the listing
 #                          names it: _name>: its pieces' blocks at each re-split; flags i live in, o live out,
 #                          S split point
 #                     C2_BLOCKS=3,17 adds the tuples of those blocks (BT lines)
+#                     C2_MARK='175:4;136:4' the what-if: at the first bulk split of function C2_FN, ORs register
+#                          4 (ebx) into the used-register set of block 175 (and of 136), prints MARK, and lets
+#                          the compiler run on: compare the object it writes
+#                     C2_USED=175 prints, at the first bulk split, US b175 watch=<address> used=<registers>;
+#                          a second run with C2_WADDR=<that address> prints WW <routine+offset> for every write
+#                          to it (who puts a register into the block's set, and when). The cell is reused
+#                          memory: read the lines from the set's last allocation in function C2_FN on.
 #          insert     the forced experiment with a tuple: links a pragma tuple of kind C2_PRAGMA (hex, default
 #                     2fa) in front of the C2_NTH-th (0 = first) tuple with opcode C2_FORCE_OP (hex) of
 #                     function C2_FN, C2_BACK tuples earlier, at the first head-merge attempt of that function.
@@ -278,7 +286,8 @@ def ev(tag):
             last_ev[0] = None; return
         refs, home = homes().get(g, ([], ''))
         pri = u32(g + 0x40); pri -= (1 << 32) if pri >> 31 else 0
-        s = 'g%x pri=%d refs=%d %s %s' % (u32(g + 0x1c), pri, len(refs), 'c%d..c%d' % (refs[0], refs[-1]) if refs else '-', home)
+        key = u32(g + 0xc); key -= (1 << 32) if key >> 31 else 0
+        s = 'g%x key=%d pri=%d refs=%d %s %s' % (u32(g + 0x1c), key, pri, len(refs), 'c%d..c%d' % (refs[0], refs[-1]) if refs else '-', home)
         if tag == 'COLOR': last_ev[0] = s
         else: print('EV %s %s' % (tag, s))
     return f
@@ -315,8 +324,38 @@ def newranges():
                 b = u32(b)
             print('NL %d g%x %s' % (nl_n[0], u32(g + 0x1c), ' '.join(out)))
         g = u32(g + 0x14)
+# the used-register set is a sparse bit vector: block+0x54 -> head -> nodes (+0 base, +4 and +8 bits, +0xc next)
+first_split = [0]
+def whatif():
+    if first_split[0] == fn[0]: return
+    first_split[0] = fn[0]
+    B = sorted(blockindex().items(), key=lambda x: x[1])
+    for spec in (os.environ.get('C2_MARK') or '').split(';'):
+        if not spec: continue
+        bi, r = [int(x) for x in spec.split(':')]; p = u32(B[bi][0] + 0x54); n = u32(p)
+        while n and u32(n): n = u32(n + 0xc)
+        if not n: print('MARK b%d: no node for registers 0..31' % bi); continue
+        inf.write_memory(n + 4, (u32(n + 4) | 1 << r).to_bytes(4, 'little'))
+        print('MARK b%d %s -> used=%s' % (bi, REGS.get(r, r), regset(p)))
+    for bi in (os.environ.get('C2_USED') or '').split(','):
+        if bi:
+            p = u32(B[int(bi)][0] + 0x54); n = u32(p)
+            print('US b%s watch=%#x used=%s' % (bi, n + 4 if n else 0, regset(p)))
+ADDRS = sorted((a, n) for n, a in BYNAME.items())
+def routine(pc):
+    import bisect
+    i = bisect.bisect_right(ADDRS, (pc, '~')) - 1
+    return '%s+%x' % (ADDRS[i][1], pc - ADDRS[i][0]) if i >= 0 and pc - ADDRS[i][0] < 0x4000 else '%x' % pc
+class Watch(gdb.Breakpoint):
+    def stop(self):
+        sp = reg('esp')
+        print('WW %s value=%x fn=%d stack: %s' % (routine(reg('eip')), u32(int(os.environ['C2_WADDR'], 0)), fn[0],
+              ' '.join(routine(u32(sp + 4 * i)) for i in range(4))))
+        return False
 def arm_split():
     def setf(): FUNC[0] = reg('edi')
+    At(at('InsertAdditionalSplits'), whatif)
+    if os.environ.get('C2_WADDR'): Watch('*(int*)%s' % os.environ['C2_WADDR'], gdb.BP_WATCHPOINT, gdb.WP_WRITE)
     At(at('Globregs', 0x1a0), setf)
     for off, tag in ((0x43e, 'SPILLDEFER'), (0x46a, 'DEFER'), (0x485, 'UNCOL'), (0x524, 'COLOR'), (0x536, 'CHOSEN')):
         At(at('Color', off), ev(tag))

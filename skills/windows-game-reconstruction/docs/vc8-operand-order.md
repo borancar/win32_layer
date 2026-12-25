@@ -153,6 +153,53 @@ creation,** and these move operand order with no code of their own:
   or last, by reference or value, gave one code in seven texts. Check with
   the dump whether a parameter survives before trying its position.
 
+**What a return convention costs in slots: by value against an out
+parameter.** The slot count of an expansion depends on how the inline hands
+its result back, with no difference in the code.
+
+- *Symptom:* the operand order at the LATER of several like sites differs
+  (the first two corners of a quad right, the last two turned), the per-field
+  batch needs to cross a pool edge between two of them, and the symbols
+  the earlier expansions made lie too close below that edge. Padding had
+  met the condition by pushing the edge up.
+- *Measured* (allocation dump with names, one port, an inline that
+  projects a vector to a two-member point, expanded at several sites):
+  - returning the point BY VALUE through a local and the hidden return
+    pointer costs 6 class-1 slots an expansion (the local, four
+    equivalents, one for the argument's first field): the first expansion
+    pool is full after the first site;
+  - writing through an OUT PARAMETER (`void f(const V &v, P &o)`, a pointer
+    the same) costs 2: all sites' symbols stay in the first pool;
+  - returning a constructed temporary `P(a, b)` costs 4 and changes the
+    code;
+  - a user copy constructor or default constructor on the point changes
+    neither the cost nor the code.
+- *Evidence:* the out-parameter text compiles to the same code as the
+  by-value text (same figure, same instruction count) and meets one of the
+  two slot conditions with no device. Not applied: the figure did not
+  fall.
+- *Confidence:* the costs are read from the dump; no match rests on them.
+- Related costs, same port: a wrapper round a virtual call with three
+  reference or pointer parameters costs ONE slot in all (its parameters
+  are substituted and reuse freed slots) and no code; a by-value VECTOR
+  inline between the sites (`V mid = b.Mid(a);` returning `V((float)((x +
+  o.x) * 0.5), ..)`) reproduces the image's per-member code and moves the
+  per-field batch in steps of 3 and 6 slots with its signature (parameter
+  by reference, by value, free function with one or two by-value
+  parameters, a local returned). The image's batch split was reached by
+  one signature, at four instructions fewer; the forms with the right
+  count sat 3 slots to either side. A candidate for missing structure
+  between two sites, not a result.
+- **State the requirement on symbols before trying a form.** Written as
+  'these two keys in pool range A, those two in B, key(y) > key(x) + 0x200',
+  a form can be rejected from its dump alone, and a return convention that
+  CANNOT meet it (6 slots a site here) is ruled out without a sweep.
+
+**Class-0 keys are sequential.** `j` more class-0 temporaries in front of
+the per-field batch move every hashed-expression key by exactly `+j`. Dead
+code makes reader temporaries and no hash entries. `(double)` casts make
+neither.
+
 **Which symbol holds a field's value.**
 
 - A field written through an inline constructor is held in the
@@ -181,6 +228,36 @@ hashed expressions. An inline ACCESSOR costs class-1 symbols, not
 temporaries: `const float &M(int) const` or `double M(int)` for twelve
 coefficient reads per expansion added 200 class-1 symbols and 39
 temporaries; `float M(int) const` three per expansion more.
+
+**A float returned by an inline is STORED when an object with a destructor
+is in scope.** `float M(int i) const { return c[i]; }` used in a
+projection: in a function with no destructor object every result is
+forwarded on the x87 stack; the same body with one `Obj o;` (non-trivial
+destructor, so an EH region) in scope stores every result to a compiler
+temporary cell first (20 cells for 20 reads in the micro).
+
+- *Symptom:* `fstp [t]; fld [t]` round each accessor read, or 150 to 250
+  more instructions than the image, after an accessor was introduced for
+  operand order; or the reverse, the image has such copies and ours has
+  not.
+- *Source form:* in a function with EH state, a float coefficient is read
+  directly or through an accessor returning a reference or `double`, not
+  `float` by value; in a function without, the `float` accessor is free.
+  The same accessor can therefore be right in one caller and wrong in
+  another: no contradiction.
+- The same rule gives a float CONSTRUCTOR PARAMETER of an inline expanded
+  inside an EH region its double store (`fstp [a]; fld [a]; fstp [b]`):
+  the parameter is materialised, then copied to the member.
+- *Evidence:* a two-function micro that differs in the one declaration.
+  *Confidence:* measured on the micro, consistent with two ports; no match.
+
+**A scale through an inline with a by-value `double` moves hash keys
+down.** `double Scale(double a) const { return a * k; }` in place of the
+written product, on the plain text of the large port: the image's
+instruction count and every site of the later half exact with NO
+parenthesis device, where the tuned text needs several. On the tuned text
+it changed nothing, and it did not combine with the out parameter above
+(far worse). A lead for 'fewer hash entries in front', not a result.
 
 **Two passes.** The sort runs twice per statement. Before global optimisation
 the operands are still `[t = add(p, off)]`, ordered by base keys and offsets
@@ -415,6 +492,35 @@ They exist, they are predictable, and they are NOT a default tool.
   constructors, reference parameters on each helper: 12 texts) nothing
   either, most far worse. The climb's score was diff lines; scoring by the
   key windows above was not tried.
+- **Scored by nodes, the same.** Later the padded zero text was used as a
+  REFERENCE: the sorted operand order of every commutative node of the
+  function is stored from it, and any text gets, in about a second, the
+  number of nodes whose order differs, the hash class of each coefficient
+  base and the keys at each site. That is the right objective (the tuned
+  text is 8 nodes off, at two sites), and an anneal on it (350 steps), all
+  one- and two-toggle neighbours of the best candidate (211) and a 400-text
+  climb with the out parameter found nothing below the start.
+- **Check the objective and the model before the long run.** An additive
+  model (each lever's shift of each class, summed) predicted 216 lever sets
+  with the target classes. Twelve were compiled: NONE had the predicted
+  classes. A parenthesis changes which products are shared between sites,
+  so its shift depends on the other levers. Compile a dozen predictions
+  before trusting a model or a surrogate score; had this been done first,
+  the survey behind the model would not have been run.
+- **Test the search space on a matched sibling.** 216 uniform designs of
+  the projection (constructor by value, reference or initialiser list;
+  parameter by reference, pointer or value; result by local, constructor,
+  out reference or out pointer; named temporaries; a local for the base)
+  were run on a MATCHED sibling of the port: none gave 0, best 72. The
+  sibling's matched text is itself a per-site mix. So 'one class used the
+  same way everywhere' is not in reach of either function, and a space
+  that cannot re-find a known match will not find the unknown one.
+- **When the search is exhausted, say what is missing in symbols, not in
+  lines:** here about 0x180 more class-0 keys in front of two temporaries
+  and one more class-1 pool in front of the third corner, which the
+  padding had supplied. That is a question about what the source had
+  between two sites (an inline with locals), and no lever search answers
+  it.
 - **The same inside an inline that is expanded LAST** (called once, in front
   of the final `return`): its symbols are allocated behind every real
   expansion and in front of the late per-field batch and the hashed
@@ -564,6 +670,9 @@ the project.
 - The order in which freed slots are reused and the exact set of symbols
   freed at the end of an expansion were read off two functions' dumps, not
   from the allocator's code.
+- The slot costs of return conventions and of a by-value vector inline were
+  read off one port's dumps. Untried there: further by-value vectors (the
+  arrow tips, a 2-D normal), by-value and reference mixes per site.
 - On the port taken to zero with padding: what the original had in place of
   the padding, that is about twenty pools of symbols allocated before the
   hashed expressions, and three more symbols in front of the late per-field

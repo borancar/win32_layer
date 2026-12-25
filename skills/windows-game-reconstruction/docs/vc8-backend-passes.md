@@ -25,8 +25,11 @@ wrong cause, a second forced experiment refuted that cause, and the pass
 BEHIND the merge gave the source form (two consecutive `if` statements on
 one condition; 15 lines to 0, no device). The global allocator's splitting
 (section 4) took its port from 56 lines to 25 with a text that was not
-applied (a redundant statement). The rotation and the scheduler explain
-their residues and say what cannot be the cause; their ports are open. What
+applied (a redundant statement); its last line pair is pinned to one state
+of the allocator and has no source yet. The rotation (section 1) has closed
+two ports without a device: a dead arm that still takes its picks, and two
+values that were named, not picks. The scheduler explains its residue and
+says what cannot be the cause; its port is open. What
 all four buy is the end of blind respelling: a residue is stated as 'this
 pass, this decision, this input'.
 
@@ -104,14 +107,16 @@ step is RARE, about a dozen true cases. Their sources:
 | a struct copied and then partly overwritten through a pointer (`a[i] = a[j]; a[i].x = 0;`): the block copy is split at lowering, the overwritten member's store is a dead indirect store, it and its load go (seen in ports; a bare micro of the form did not reproduce it, so the surrounding code matters) | no |
 | the vtable load of a virtual call whose arguments contain a call: loaded in front of the arguments, loaded again behind the inner call, the first load dead | no |
 | two arms merged after allocation (section 3, and the tail merge) | no |
+| an arm that a later pass proves dead: the failing arm of a checked accessor expanded inside the same check ('A dead arm still takes its picks', below) | no |
 | a test temporary shared by two reads (the both-arms device `if (m * k) x = 1; else x = 1;` of `vc8-regalloc.md`, 'A scratch definition that vanishes'): the load and the store into the temporary's cell are both deleted, the cell stays | YES |
 | pseudo instructions of an EH frame's register set-up | no (and not a lever) |
 
 So when the image needs one more step at a point and has NO spare frame
-cell, only the first three can be the cause. Check the window for them
+cell, only the first four can be the cause. Check the window for them
 before trying a spelling: a store through a register, a virtual call with a
-call among its arguments, a branch whose arms could have been merged. If the
-window has none of the three, no codeless read will supply the step:
+call among its arguments, a branch whose arms could have been merged, a
+test the compiler can prove from an enclosing one. If the
+window has none of the four, no codeless read will supply the step:
 scalar self-assignments, double reads of a member and struct
 self-assignments of 4, 8 and 16 bytes are folded BEFORE lowering and never
 reach this pass (about 30 forms measured on one port; narrows `vc8-regalloc.md`,
@@ -157,7 +162,101 @@ temporary.
   both members first makes the first one a field or parameter symbol again,
   physical, and the pick moves (12 lines). Not applied.
 - *Confidence:* the reading (picks against physical) is measured; the source
-  form is a lead, no match.
+  form was half of the answer. CLOSED by the next entry: with the unnamed
+  form the site was one pick short, and the pick was in the accessor's dead
+  arm. The named table local had been a compensation that fitted one site
+  and a matched sibling only.
+
+**A dead arm still takes its picks.** Code in an arm that a pass BEHIND the
+colouring proves unreachable is coloured like any other: each temporary in
+it takes its rotation step, then the arm is deleted. The listing shows
+nothing and every pick behind is one step on.
+
+- *Symptom:* a checked read through an inline accessor, expanded inside
+  another test of the same bound (`n > i ? get(p, i) : 0`, with `get`
+  testing `i < p->n` again). The image keeps ONE compare; our scratch
+  picks behind the site are a step off, at one expansion site or at all,
+  and a named local or a device that fixes one site breaks another.
+- *Why:* the inner test repeats the outer one, but both survive the
+  colouring; one compare and the inner failing arm go afterwards. What the
+  accessor does when the check FAILS is therefore invisible in the image
+  and still counts picks: `return 0;` has none, `return p->tab[0];` has one
+  (the table load).
+- *Source form:* the natural fail arms of a checked accessor, before any
+  device: return the first element (`return p->tab[0];`, `return
+  *p->tab;`, or the ternary: same code), return the last, a load-and-return
+  of some default. On the port: `if (i < p->n) return p->tab[i]; return
+  p->tab[0];`.
+- *Evidence:* one port, 4 lines -> 0, both expansion sites from ONE text,
+  and a matched sibling that expands the same accessor stays identical with
+  it. Found by placing a codeless-read device inside the accessor's fail
+  arm (0 lines at once, which says 'one vanishing pick in the dead arm'),
+  then trying natural spellings of that arm: first element, pointer
+  dereference and ternary all 0; last element 0 at one site only; a cast of
+  the table pointer and clamping the index: not. About 70 texts on the size
+  record, by-value getters, constructors and `__restrict` round the site
+  had moved nothing.
+- *Confidence:* **held** *(match, no device)*. One port; the mechanism
+  (redundant compare deleted behind the colouring) was traced.
+- *Behaviour:* the arm never runs where the accessor is only reached under
+  the outer check; say so in the report, and check every caller.
+- *Method note:* a device that gives 0 inside a dead arm is a LOCATOR, not
+  a result: it says how many picks the arm holds. Replace it with the
+  source that has that many loads.
+
+**One step ahead is two steps behind: two NAMED values.** The rotation has
+period 3. A site whose picks run one step ahead of ours (`lea eax` / `lea
+ecx` in the image for our `lea edx` / `lea eax`) reads equally as two steps
+BEHIND: two values in front of it that we compute as temporaries (two
+picks) are named values in the original, coloured by the global allocator,
+physical before this pass, no step.
+
+- *Symptom:* scratch registers one step off from a point on, every search
+  for one vanishing extra pick empty (ten rounds on the port: codeless
+  reads, both-arms devices, named/unnamed single sweeps). The image looks
+  like a plain rotation, because the global allocator hands its values the
+  first free registers too.
+- *Method:* solve it as a small system. Walk back from the residue to the
+  last pick that is certain. List the loads between. Ask which SUBSET can
+  be non-picks so that the remaining picks still land on the image's
+  registers. On the port three loads stood in the window (image: `edx`,
+  `eax`, `ecx`); only 'first a pick, the other two named' works. Then look
+  for what names exactly those.
+- *What makes a value a named one* (each measured with `C2_MODE=regassign`:
+  the load shows a physical destination and no `rot` line):
+  - an ARGUMENT OF AN INLINE CONSTRUCTOR (or inline function) whose use
+    stands behind other stores of the body: `Box(0, k, s->w, H() / 2)` with
+    `{ x = a; y = b; w = c; h = d; }`. The same load written `box.w =
+    s->w;` is a temporary and a pick;
+  - a named local initialised from a load and used in the NEXT statement's
+    condition: `T *c = g->cfg; if (c->flag) v = 1;`. Statement order
+    counts: an unrelated store written behind the declaration moved behind
+    both loads (2 lines); in front of it, as the image orders it, 0.
+- *Each alone looks wrong.* Only the constructor form: 30 lines for 24,
+  the picks moved the wrong way. That is why sweeps that name or un-name
+  ONE value at a time had recorded both as inert. A period-3 residue needs
+  the pair; test pairs.
+- *Evidence:* one port (a constructor), 24 lines -> 0, 858 of 858
+  instructions, no device, no dead local. The record and a colour are
+  temporaries with inline constructors passed by address to another
+  constructor (`Prim p(&Box(..), &Colour(..), ..)`); the settings pointer
+  is a named local.
+- *Confidence:* **held** *(match)*. One port; both naming rules read off
+  traces of the port and of a matched sibling.
+- *A view or accessor kept only to stop a step may be needless:* on the
+  matched sibling an integer read through a reference-view helper gives
+  the same code as a plain read once it is a constructor argument (a named
+  value, no step). Not changed there; check before copying such helpers.
+
+**Read every matched caller of the same callee first.** The spelling above
+was in the tree: a matched sibling builds the same kind of object from the
+same member with temporaries passed by address, and its image, like the
+port's, stores the colour BEFORE the box (arguments are evaluated right to
+left, so the later argument's temporary is built first). A member-by-member
+inline had never explained that store order. Before a micro bench of an
+argument site, list the matched functions that call the same constructor
+or function, read how each spells its arguments, and try those spellings.
+*(one match; the rounds before it cost about ten sweeps)*
 
 ## 2. The instruction scheduler
 
@@ -472,6 +571,114 @@ tested there is read from memory in those tests.
   it; on five further handlers it was neutral; on all handlers it wrecked
   the function. One edge's block moved one join.
 
+**What the redundant `else` really does.** Read from the tuples in front of
+the colouring: without it the flag is constant-propagated (the exit holds
+the constant, the flag is no long candidate). With `else flag = 0;` there
+are two equal definitions, propagation fails, the flag is one of the
+round's uncolourable long candidates and X is a real block. So the shape
+the image needs is: that variable LIVE and not constant across the
+handlers, with a definition on the tests' false edges. A second definition
+of the same kind near the function's end undoes it.
+
+**The order of the colouring loop is a key, not the priority.** Each
+candidate carries an order key beside its priority (`EV` lines print both).
+The loop takes candidates by DESCENDING key: first every candidate with a
+positive key, then those with priority <= 0 are deferred to memory, then
+the negative keys. The key falls with the span of the candidate: on the
+function read, `this` had 530, a parameter 43, a pointer used through two
+handlers 35, a constant 1 used in one block 24, a constant used across ten
+calls -56, across ten further ones -145. A candidate is coloured when its
+priority is at least 1, or 0 with first block = last block and three or
+more references. Consequences:
+
+- the candidate whose colouring empties another's set and starts the bulk
+  split is the first NEGATIVE key (there: a small constant held across
+  many calls). Everything short was coloured before it;
+- 'coloured before the split' therefore means SHORT (a few blocks). A use
+  added far away to make a candidate count more lengthens it and moves it
+  BEHIND the trigger: a fourth use of a held constant at a handler's end
+  extended the constant's register and changed nothing at the split.
+
+**Who writes a block's used-register set.** Found with a hardware
+watchpoint on one block's set (`C2_USED`, `C2_WADDR`). Three writers only:
+
+1. the split-point initialiser (`InitialSplitPoints`): the PHYSICAL
+   register operands of the block's tuples, and the kill-set operand of
+   its call tuples;
+2. the same routine's pressure path, which makes a split point where seven
+   or more values are live at a tuple (the maximum on the function read
+   was 3: not a factor in ordinary code);
+3. the register chooser (`ChoosePhysReg`), once per candidate coloured in
+   the block.
+
+So 'register R is in block B's used set at the first split' has three
+possible sources and no others, and two are closed for a callee-saved R:
+
+- **A call's kill set never holds a callee-saved register.** The back end
+  does keep, per function compiled earlier in the unit, the set of
+  registers its tuples define, and uses it when it builds a call's kill
+  set (`LoAddCallScratchRegs`). But a fixed per-register flag excludes
+  `ebx`, `ebp`, `esi`, `edi` and `esp` before the callee's set is looked
+  at. The callee's known set can only REMOVE `eax`, `ecx`, `edx` and the
+  x87/SSE classes from the kill set. Confirmed by experiment: the callee's
+  body in view as a non-leaf, and as a `noinline` leaf that pushes `ebx`:
+  the caller's block had the same integer used set, the object was the
+  same. Custom conventions need link-time code generation and a static
+  callee. *(read from the routine and measured; closes 'a callee whose
+  known kill set holds the register' as a lead for good)*
+- **A physical callee-saved operand in front of the colouring exists only
+  for inline assembly.** What lowering emits for C++ names `ecx`, `eax`,
+  `edx` (calls, returns, division), `cl` (shifts), `esi`/`edi`/`ecx`
+  (block moves). Nothing names `ebx`. The inline-asm tuple does, and it
+  leaves code.
+- **What is left is a candidate coloured there and gone afterwards, and
+  only one kind goes:** a COPY between two candidates of the same colour
+  (`r <- r`, deleted). A coloured candidate's dead definition does NOT
+  vanish: a real value held across a call to occupy the register cut the
+  block off as wanted, and stayed as a web that exchanged two other
+  registers through half the function (160 lines). The invisible user
+  must be a copy web whose partner is the visible web of those blocks: a
+  second variable the compiler cannot identify with the first when the
+  candidates are built, and which shares its register afterwards.
+  - Not it: `int m = v;` in any position (the compiler proves `m == v`
+    and makes one candidate: same code); `m` assigned in both arms of an
+    earlier `if`; the call through inline wrappers of five kinds (by-value
+    parameters, `__forceinline`, a member of a derived view: all coalesced
+    before the colouring).
+  - A copy the compiler can tell apart (from another parameter, from an
+    opaque call) recolours the whole function (150 to 200 lines).
+  - **Open**, with these untried: the copy as the by-value parameter of an
+    inline that holds only the tests of the stretch; a copy of another
+    integer type of the same size.
+
+**The what-if on used sets: the residue as one bit of allocator state.**
+The forced experiment below overwrites a verdict. The same works for
+STATE: at the first bulk split, OR one register into one block's used set
+and let the compiler run on (`C2_MARK='<block>:<register>'`).
+
+- On the port, the unmodified text plus `ebx` marked in ONE block gave the
+  image instruction for instruction. That replaces 'a home read against a
+  register push at the last call' by an exact statement: at the first
+  split, that block cannot join the region whose only free register is
+  `ebx`.
+- **Sweep it.** Every single block marked (179 runs), then ranges. Four
+  blocks gave the image, every other was neutral or worse. The four fit
+  the region rule above with no exception: a marked block cannot join its
+  neighbour's region, so it opens one with the register used; that helps
+  only when the main chain then FOLLOWS it, that is when it is the first
+  predecessor of the next chain block, or the chain block itself. The map
+  is a second confirmation of the first-predecessor rule and it lists
+  every place a source construct could act.
+- **Check both halves.** The text WITHOUT the redundant `else` plus the
+  same mark was 65 lines: the block on the false edges and the mark are
+  both needed. A what-if on the wrong base text proves nothing.
+- Then ask who could have written that bit (the three writers above), and
+  close each by the compiler's own code before sweeping source forms. On
+  this port two of the three were closed that way in two rounds, after
+  about 150 swept texts, many of them aimed at a writer that cannot exist.
+- A marked run is evidence, never a result (the rules of the forced
+  experiment apply).
+
 **Not the cause, same pieces** (one port): the body behind the tests, even
 removed; the spelling of a call in the tests; one `&&` chain against nested
 `if`s (identical code); a named pointer; a member-wise copy; a both-arms
@@ -480,7 +687,7 @@ test that is folded before the colouring.
 **Working it.** `C2_MODE=split`:
 
 1. `EV` lines give every decision of the colouring loop: which candidate got
-   which register at which priority, which were deferred or uncolourable.
+   which register at which key and priority, which were deferred or uncolourable.
    Find the event after which the variable has no register left (on the port:
    a small constant taking the last callee-saved register).
 2. `BL` lines give, per bulk split, each block's region, used set,
@@ -490,7 +697,10 @@ test that is folded before the colouring.
 3. `NL` lines (`C2_VAR=_name`) give the variable's pieces at each re-split as
    block lists. Write the image's pieces the same way from its listing
    (register over these blocks, memory over those) and compare.
-4. Only then edit, and edit STRUCTURE: what adds, removes or reorders a
+4. When the pieces differ at one border, find the block and register whose
+   mark gives the image (`C2_MARK`, above), and which writer could have set
+   it.
+5. Only then edit, and edit STRUCTURE: what adds, removes or reorders a
    predecessor of the join, or gives the tests a successor of their own.
    Statement-level devices in front of statements do not reach this (a
    blind sweep of such devices over the same function had found nothing: it
@@ -565,6 +775,15 @@ Rules for the method:
   counted, and the port stays unmatched until a source form makes the
   compiler take the decision by itself.
 - Force ONE verdict. If two are needed, the residue is two decisions; say so.
+- State can be forced like a verdict: one bit of a block's used-register
+  set at the first bulk split (section 4, 'The what-if on used sets'), with
+  a sweep over every block to map where the bit acts.
+- **Make sure the forced run measured a fresh object.** Delete the object
+  before every run and fail when none was written. Two traps met: a
+  wrapper that changed directory and was given a RELATIVE text path
+  compiled the stale copy in the work directory; and an output filter
+  that closed the pipe early (`head` with a count of 0) killed the compile,
+  so the diff ran on the previous run's object and reported its figure.
 - The same works for any pass with a testable verdict: a comparison's
   result, a priority, a chosen register. Find the instruction behind the
   call that returns the verdict, set the register there.
@@ -587,7 +806,9 @@ Rules for the method:
 | `headmerge` | `T` per attempt with the arm's head, `M` per pair compared, `CC` flag-setter verdict | section 3 |
 | `force` | as `headmerge`, plus `FORCED different` | the forced experiment |
 | `insert` | `CAND n` per tuple of opcode `C2_FORCE_OP` in function `C2_FN`; with `C2_NTH=n` (and `C2_BACK`, `C2_PRAGMA`) links a marker tuple in front of it, `INSERTED` | the forced experiment, a tuple forced in |
-| `split` | `EV` per colouring decision, `BL` per block of each bulk split (region, used registers, `P=` predecessors, `S=` successors), `NL` per piece of `C2_VAR` at each re-split; `C2_BLOCKS=` adds the tuples of blocks | section 4 |
+| `split` | `EV` per colouring decision (with the order key), `BL` per block of each bulk split (region, used registers, `P=` predecessors, `S=` successors), `NL` per piece of `C2_VAR` at each re-split; `C2_BLOCKS=` adds the tuples of blocks | section 4 |
+| `split` with `C2_MARK='b:r;b:r'` | `MARK` per block: register `r` (4 `ebx`, 6 `ebp`, ...) ORed into block `b`'s used set at the first bulk split of function `C2_FN`; the compile runs on | the what-if of section 4 |
+| `split` with `C2_USED=b`, then `C2_WADDR=<address>` | `US b<n> watch=<address> used=`; in the second run `WW <routine+offset>` per write to that address | who writes a block's used set |
 
 ```
 C2_SYMS=<dir>/fn.txt C2_MODE=regassign C2_FN=2 \
@@ -617,7 +838,13 @@ the arm's first `fld`. `split` prints `BL` lines only for a function large
 enough to get a bulk split; `EV` lines appear for every function. A
 candidate is located by the number of calls in front of its first and last
 reference (`c14..c26`) and by its home variable, since its number means
-nothing between runs.
+nothing between runs. Checks for the what-if: a `MARK` line must print the
+register inside the new used set, and the object must differ from the
+unmarked run's for at least one block of a function that splits (a mark
+on a block that holds none of the affected candidates changes nothing).
+The watched address is reused memory: read the `WW` lines from the last
+allocation of the set inside function `C2_FN` on. Give `C2_FN` with
+`C2_MARK`, or the mark is applied in every function large enough.
 
 ## Limits and open points
 
@@ -629,10 +856,13 @@ nothing between runs.
   for pieces. A callee-saved register exchanged through a whole function is
   still the use-count question of `vc8-regalloc.md`.
 - Open on that port: the last call reads the variable from its home in the
-  image and from a register in ours. Its block would need a neighbour in
-  another region with the variable live across, or a region whose free
-  register is another one; a generated grid of 56 texts and a dozen hand
-  forms did not give it.
+  image and from a register in ours. Pinned since to one bit (the last
+  callee-saved register in the used set of one of four blocks at the first
+  split), with two of its three possible writers closed by the compiler's
+  code; left is a copy web that vanishes after colouring (section 4). No
+  source form found in about 150 texts.
+- The order key of the colouring loop was read off one function's events;
+  how it is computed from span and references was not read.
 - The survey's causes for the vtable-load, merged-arm and copy cases were
   read off the allocation context, not confirmed one by one.
 - The scheduler's bonus for flag setters and the handling of blocks cut at

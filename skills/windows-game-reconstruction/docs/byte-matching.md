@@ -323,6 +323,12 @@ This header is the part to read every time. Do not read the file whole.
 | a direct call (no thunk) to a function far above the game's objects; a matched port that needs the body of such a callee in view (VC8) | 13, 'Callees the compiler can see', 'The link thunk table picks the candidates' (the library boundary) |
 | about to try every code-free device at every statement of a port; such a sweep came back empty (VC8) | `rewrite-search.md`, 'Template sweeps over structure', 'Every device in front of every statement' |
 | the compiler's internal numbering or hashing seems to decide a residue and outside experiments keep giving partial laws | `vc8-operand-order.md`, 'How it was found' |
+| scratch picks a step off behind a bounds-checked accessor that is expanded inside another test of the same bound; a named local fixes one expansion site and breaks another (VC8) | `vc8-backend-passes.md`, section 1, 'A dead arm still takes its picks' (what the accessor returns when the check fails) |
+| scratch registers one step off and no vanishing pick exists; naming one value alone made it worse (VC8) | `vc8-backend-passes.md`, section 1, 'One step ahead is two steps behind' (two named values: an inline constructor's argument, a local used in the next test); read every matched caller of the same callee first |
+| a residue pinned to which registers a block of a long function has in use; a callee suspected of killing a callee-saved register; a use added to make a constant count more (VC8) | `vc8-backend-passes.md`, section 4 (the what-if on used sets, the three writers, kill sets, the order key) |
+| `fstp [t]; fld [t]` round every read through a float accessor, or a float constructor parameter stored twice, in a function with a destructor object (VC8) | `vc8-operand-order.md`, 'A float returned by an inline is STORED' |
+| operand order right at the first of several like sites and turned at the last; an inline returning a small record by value at each (VC8) | `vc8-operand-order.md`, 'What a return convention costs in slots' (out parameter 2, by value 6) |
+| a sweep or climb came back empty, or a figure repeats exactly from run to run | `rewrite-search.md`, 'Compile only that object' (the stale object), 'Check that the devices compiled', 'Check the objective' |
 | driving a headless external agent | 14 |
 
 **Reading an entry.** The tag names the compiler; **held**,

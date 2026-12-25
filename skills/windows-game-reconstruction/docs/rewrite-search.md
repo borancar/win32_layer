@@ -20,7 +20,12 @@ before building one.
   candidate (rule name, site, new body). Deduplicate candidates by text. Only the function's own body is
   rewritten.
 - **Compile only that object.** Delete the object first: a failed compile must not measure the old one. A
-  candidate that does not compile is a rejected candidate, not an error.
+  candidate that does not compile is a rejected candidate, not an error. The delete has to be in the innermost
+  script, and the measuring step must FAIL when no object exists: two harnesses that had the delete still measured
+  a stale object, one because a wrapper changed directory and a relative text path then named the old copy in the
+  work directory (give absolute paths), one because an output filter closed the pipe early (`head` with a count of
+  0) and killed the compiler, after which a later step diffed the previous object. A figure exactly equal to the
+  last run's is the sign.
 - **Measure the whole function.** Masked instruction diff against the image from the function's start to
   the next function start, our side not cut at its last `ret`, the diff library's junk heuristic off. A
   measure that stops at the first `ret` scores a rewrite that only moves a block behind an exit as a gain
@@ -364,6 +369,22 @@ object). The alternatives are structures read from the image, not expression spe
   moved the second. Then take the needless choices back out one at a time. **held** *(two matches, natural text)*. It finds only what the choices
   contain: climbs and plain sweeps of such templates on ten other ports, up to 60,000 texts each, gave no match.
 - **Sample at random with devices, then minimise WITHOUT them.** Three ports that had stood at one to ten lines for some fifteen rounds closed by one procedure: write the block that is left as a template with every value a named local, every spelling of each read, and two sites for a both-arms test with about twenty conditions; compile 6,000 to 15,000 random texts (100 to 600 a second for a small function); take the zeros and run a second, exhaustive template that leaves the devices out. In one function all devices fell away and plain source remained; the other two kept one and two. **held** *(three matches)*. The same method on four further ports (6,000 to 34,000 texts each) gave nothing.
+- **Check that the devices compiled, per device and per site.** A sweep tool inserts a prelude (the device macros and
+  helpers) into the unit. Placed behind the project's headers, the prelude is not yet declared where an inline or
+  macro-generated member BODY inside a header is compiled, so every device inserted into such a body fails to
+  compile, is counted as a rejected candidate, and the sweep reports 'nothing found' for places it never tested.
+  One tool ran that way for some fifteen rounds; its empty results inside header bodies covered only the devices
+  that need no declaration. Put the prelude in front of the FIRST include, print the number of compile failures
+  per device beside the hits, and treat a device with only failures as untested. With the fix the first sweep
+  inside an accessor's body located a residue that had stood for several rounds (`vc8-backend-passes.md`, section 1,
+  'A dead arm still takes its picks').
+- **Check the objective before an anneal or a climb.** Three checks, each cheaper than the run: (1) the score of
+  the known reference (a matched sibling, a device zero) is 0 under the objective and the start text's score is
+  what the hand count says; (2) when the moves were chosen by a MODEL (single-lever effects added up), a dozen
+  predicted texts are compiled first: on one port 216 predicted sets were all wrong in the twelve checked, because
+  the levers interact; (3) the same space, run on a matched sibling of the port, re-finds the sibling's match.
+  When (3) fails the space lacks the source's form and the run is not worth starting
+  (`vc8-operand-order.md`, 'Devices that move numbering without code').
 - **Check that the helper under test was really expanded.** Two sweeps were void because VC8 called the plain `inline` helper: the instruction count was far off in every text. Test with `__forceinline`, then see whether plain `inline` holds. A `static inline` that RETURNS an object with a destructor by value is not expanded at all and gets a private register convention; where the image has an ordinary member call, the source had no such function.
 - **Every combination of marks must be a correct program.** A climber took an option that left a variable unset, because
   that scored better. Check each alternative for definite assignment and for the same value before the run, not after it.
