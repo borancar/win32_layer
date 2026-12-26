@@ -213,3 +213,20 @@ image kept thousands of functions nothing refers to, so its objects never held o
   constructor arguments.
 - **Run the clean link after every batch.** Per-object matching masks relocated words, so a wrong field offset
   into a global still counts as identical; only the whole-image comparison caught one.
+
+## What a layout pass breaks in the second build
+
+Byte matching and the clean link stayed green through each of these.
+
+- **Run a replay after every round that deletes or renames symbols.** A tool that binds addresses from source
+  comments as well as from the symbol table gave a wrapper its callee's address once the stand-in that had hidden
+  the claim was deleted; the wrapper then called itself. Only a scenario reaching the code showed it. Let the
+  symbol table win over a comment.
+- **Macros select header forms.** A tool that moves includes in front of everything changes which form a header
+  takes. Compare the macros each header sees, and build the second compiler for every batch.
+- **Count functions without a body.** A helper the second compiler never emits leaves its address unbound.
+- **An incremental test tree must drop renamed files**, not only deleted ones (`git diff --no-renames`), or it
+  compiles sources that no longer exist and reports the current revision as broken.
+- **Two ordering exceptions in VC8.** The first function needing an implicit one (destructor, array constructor
+  helper, deleting destructor), and any function using a template instance, go to the end of the unit. An unused
+  inline in front that needs the same helper prevents the deferral.
