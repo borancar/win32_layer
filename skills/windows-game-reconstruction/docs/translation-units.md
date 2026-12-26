@@ -171,3 +171,29 @@ declarations reduces.
   move made it real. Give such an object its real size, and read the exit status (gate 6).
 - **New files start as partial TUs**, so the interleaving count can rise during the first passes. Judge the
   work by the grab-bag count until the grab-bags are gone.
+
+## Estimating the units and joining whole files
+
+Measured on a second pass over the same image (2,694 files to 934). The layout is not reproduced yet, so no
+rule here rests on a finished image.
+
+- **How many files the original had.** The Rich header's object count and the number of non-overlapping RTTI
+  class spans estimate it independently.
+- **A call that proves one file.** In an incremental link, a direct call that skips the thunk table means a
+  `static` callee, so caller and callee are one file. This held only below one address in the image measured;
+  check the boundary.
+- **Order inside a file.** VC8 emits functions in source order, and in-class members at the class definition.
+- **Join whole files, not functions.** Sort, split and join complete files and keep a trial only when both
+  compilers accept it and no match is lost. 1,273 fragments were joined this way in under three minutes, far
+  faster than moving one function at a time. It stalls on conflicting views of one class, one global under two
+  types and hand-stored vtables, which need hand edits.
+- **What a move carries silently.** A `#define` hook must stay in front of its include. An address recorded only
+  in a comment beside a declaration is lost with the declaration.
+- **Baseline from a clean build.** Stale objects of deleted sources add identical names that no source has (19
+  in one baseline). Build the baseline set only from objects that still have a source.
+- **Tools that key on file names.** A sanitiser whitelist keyed by file reports every moved site as new. Rematch
+  by check kind, column and source text before reading the list; two identical lines of one file can end up in
+  two files and need a second entry.
+- **Joined files merge identical `static` variables.** Only a run of the second build shows whether they were
+  one variable.
+
