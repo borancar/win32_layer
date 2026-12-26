@@ -197,3 +197,19 @@ rule here rests on a finished image.
 - **Joined files merge identical `static` variables.** Only a run of the second build shows whether they were
   one variable.
 
+## Helpers the image does not have
+
+A third pass on the same image. Neither `/OPT:REF` nor function-level linking explained the extra functions: the
+image kept thousands of functions nothing refers to, so its objects never held ours. They go from the sources.
+
+- **An extra function may be an image function under an invented name.** Well over half were: same bytes and
+  targets as a function in the image. Name it from bytes, targets and neighbours. An extra function between two
+  placed neighbours usually identifies itself; where its bytes were also unique both methods agreed (109 cases).
+- **One shared class per small vector, colour or rectangle type** removes hundreds of copies. Keep separate
+  variants with and without a copy constructor, and with an empty or a clearing default constructor: the callers'
+  code depends on both.
+- **Templates are instantiated where used.** A table initialiser with `new T<X>` reproduced the image's order;
+  explicit instantiations and specialisations did not. "Specialisations" differing only in constants were default
+  constructor arguments.
+- **Run the clean link after every batch.** Per-object matching masks relocated words, so a wrong field offset
+  into a global still counts as identical; only the whole-image comparison caught one.
