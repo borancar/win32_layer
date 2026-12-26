@@ -230,3 +230,20 @@ Byte matching and the clean link stayed green through each of these.
 - **Two ordering exceptions in VC8.** The first function needing an implicit one (destructor, array constructor
   helper, deleting destructor), and any function using a template instance, go to the end of the unit. An unused
   inline in front that needs the same helper prevents the deferral.
+
+## Getting helpers out of the link
+
+A fourth pass removed about 450 more extra functions from the same image.
+
+- **VC8 emits a copy of every inline function it inlines**, `static` and `__forceinline` included. A helper
+  leaves the link only when its text is written at the place of use. This costs readability in matched functions.
+- **`??_G` follows the constructor and destructor only** if the destructor's body is in the class, or is `inline`
+  in front of the constructor. An implicit destructor needs a never-called inline that destroys the class.
+- **Some order is not reachable from source.** Adjustor thunks came out in a different order from run to run on
+  identical input, and were involved in about 217 of 2,800 out-of-order steps.
+- **clang drops an unused `inline` destructor another file needs.** A macro forcing the VC8 form has to be empty
+  there.
+- **Text-rewriting tools need a time limit and a growth limit.** One input hung a run and another grew a file by
+  several kilobytes.
+- **The limit on joining is conflicting class views.** Planned joins were nearly all refused on redefinitions;
+  unify the views by hand first.
