@@ -276,3 +276,15 @@ From a second pass (727 to 690 files):
   Matching could not see it; read the caller before treating it as bookkeeping.
 - **Text tools must treat a macro without a semicolon as its own statement.**
 - **A static array-bounds warning pass** catches indexing into split arrays, at constant offsets only.
+
+From a third pass (class names declared several ways, 664 to 124):
+
+- **A header generator can drop statements from inline bodies**, and no byte-match check, second-compiler check
+  or replay noticed two such losses. After any tool merges class views, compare every inline body with its text
+  at the start revision.
+- **`#pragma pack` is part of a declaration;** an unpopped push leaks into every later header.
+- **`__declspec(noalias)` can differ between callers of one method.** Give the exception a derived struct in its
+  own source.
+- **A typedef or local struct can hide a second class behind a header's name.** Rename it before unifying.
+- **Unifying stops paying before joining is done.** Most remaining refusals were lost matches, not duplicate
+  declarations.
