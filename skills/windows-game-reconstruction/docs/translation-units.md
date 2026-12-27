@@ -247,3 +247,19 @@ A fourth pass removed about 450 more extra functions from the same image.
   several kilobytes.
 - **The limit on joining is conflicting class views.** Planned joins were nearly all refused on redefinitions;
   unify the views by hand first.
+
+## Unifying class views so files can be joined
+
+A first pass took the same project from 814 to 727 source files.
+
+- **Let the compilers' messages drive the merge:** add the missing member, rename by offset, drop the duplicate.
+  Keep a trial only if every matched address still matches and no member the source names has moved.
+- **The number of declarations in front of a function can change its register loads.** Removing an unused
+  declaration or moving an include brings the match back.
+- **A constructor declared out of line in a header changes every subclass's constructor.** Define it in the class
+  body.
+- **Compare matches by address:** making a member virtual changes its decorated name.
+- **A removed view takes its address comment with it.** A tool that binds from comments then needs a symbol row.
+- **Put the new include in front of the view it replaces,** not behind the file's last include.
+- **Splitting a raw byte array into fields breaks old indexing into it.** The bytes written are the same and
+  matching passes; only an array-bounds sanitizer run reports the access. Search for the array name after a split.
