@@ -346,3 +346,15 @@ A further pass removed about 400 out-of-order steps and 450 extra functions.
 - **Exclude unmatched functions from automatic rewrites;** byte checks cannot protect them.
 - **An explicit empty virtual destructor stores the vtable and an implicit one does not,** so the bytes show which
   the original had.
+
+From a further joining pass:
+
+- **Accessors found inside other classes' files are header inlines of the base class.** Sharing them removes many
+  private copies at once.
+- **Refused joins often come from our own duplicated blocks,** not from the compiler. Read "already has a body".
+- **For interleaved files, joining improves the order far more than sorting or moving functions afterwards.**
+- **Adding a constructor to a shared class can make calls like `(0,0,0)` ambiguous;** only building all users
+  shows it.
+- **Mangled names refer to nested classes by back reference,** so renames by pattern miss those symbol rows.
+- **A wrapper that clears the environment also clears the test script's options.** Count the scenarios that ran,
+  not only the pass line.
