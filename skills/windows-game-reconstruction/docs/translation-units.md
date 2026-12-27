@@ -316,3 +316,18 @@ From the last pass (one declaration per class):
 - **VC8 emits `??_G` for a class with a non-virtual destructor and clang does not.**
 - **Random include orders** recover functions that depend on the number of declarations, not losses caused by
   sharing a file.
+
+## Matching a join that loses functions
+
+Thirty of 32 refused pairs were settled.
+
+- **Find the culprit by deletion.** Remove each body of the joined text in turn, then each declaration; the one
+  whose absence restores the lost function is the cause. It parallelises well.
+- **A small function the image calls but the joined file inlines usually means the cut is wrong.** Re-cut before
+  adding `noinline`. In this image the original order was one file per class, alphabetical.
+- **A function at an odd address may be a header inline** that sits in the first file using it. With its real
+  body in the header, callers match.
+- **An 8-aligned local or struct anywhere in a file changes the registers** VC8 gives that file's statics.
+- **Two copies of one constructor can differ in store order.** Look for the order that serves both.
+- **Macros that shape a header count only at its first include,** so they go at the top of the joined file.
+- **Text tools that split declarations must handle a function heading over two lines.**
