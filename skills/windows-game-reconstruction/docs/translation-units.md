@@ -291,3 +291,14 @@ From a third pass (class names declared several ways, 664 to 124):
 - **Do not merge unrelated placeholder views into one class.** Stand-ins that only carry a method or two share a
   name, not a class. Merged into one with fields, they become a class the original never had, and an object-size
   sanitizer reports calls through it on smaller objects.
+
+From a fourth pass (catch-all classes taken apart):
+
+- **Symbol rows do not prove ownership.** About a thousand named a class that never declares the member; they
+  were old generator guesses. Count declared members only.
+- **Move a placeholder member to a real class only on evidence:** a caller, a vtable slot, another declared name
+  at the same address, or both neighbouring functions (the weakest). The rest get small views with no data.
+- **When one source has a member's body and another only declares it,** declare it in the shared class and define
+  it `inline` behind the class in the source that had the body.
+- **A view with no data has size 1.** When it gets real fields, the filler after it must shrink.
+- **Rerun refused joins after unifying,** because the clashing views may be gone.
