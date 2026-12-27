@@ -369,3 +369,14 @@ Found by an independent review; byte matching and replays passed.
   codegen reads a dead object in the second build. Name the object there.
 - **Review match batches independently.** Read what the second compiler emits for rewritten functions, not only
   the match count.
+
+From matching the cuts and joins that lost functions:
+
+- **One extra 4-byte stack slot after a cut can be scoping;** put the array in its own block, like a temporary.
+- **A macro that shapes a header must stand before the first include of it** in a joined file.
+- **A member that is only a `jmp` to the base destructor may be the compiler's implicit destructor** under a
+  wrong name; a symbol row can name the link thunk instead of the function.
+- **An uncalled inline doing `new T[n]` and `delete[]` makes VC8 emit `??_E` at that place;** `delete[]` alone
+  did not.
+- **Splitting a file can copy a global's definition into every part.** Matching stays clean but the whole-image
+  link fails, and a check script that only filters output then just omits its lines. Check the lines are there.
