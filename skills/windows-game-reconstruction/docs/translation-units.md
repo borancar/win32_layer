@@ -358,3 +358,14 @@ From a further joining pass:
 - **Mangled names refer to nested classes by back reference,** so renames by pattern miss those symbol rows.
 - **A wrapper that clears the environment also clears the test script's options.** Count the scenarios that ran,
   not only the pass line.
+
+## Writing a helper out can change the second build
+
+Found by an independent review; byte matching and replays passed.
+
+- **A float parameter is a conversion.** Replacing a helper that takes `float` with the library call lets a
+  compiler that evaluates in double pick the double overload and skip rounding the argument. Cast explicitly.
+- **A helper's temporary dies at the semicolon once written out.** A pointer bound to `a + b` to keep the old
+  codegen reads a dead object in the second build. Name the object there.
+- **Review match batches independently.** Read what the second compiler emits for rewritten functions, not only
+  the match count.
