@@ -288,3 +288,6 @@ From a third pass (class names declared several ways, 664 to 124):
 - **A typedef or local struct can hide a second class behind a header's name.** Rename it before unifying.
 - **Unifying stops paying before joining is done.** Most remaining refusals were lost matches, not duplicate
   declarations.
+- **Do not merge unrelated placeholder views into one class.** Stand-ins that only carry a method or two share a
+  name, not a class. Merged into one with fields, they become a class the original never had, and an object-size
+  sanitizer reports calls through it on smaller objects.
