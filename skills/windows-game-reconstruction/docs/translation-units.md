@@ -302,3 +302,17 @@ From a fourth pass (catch-all classes taken apart):
   it `inline` behind the class in the source that had the body.
 - **A view with no data has size 1.** When it gets real fields, the filler after it must shrink.
 - **Rerun refused joins after unifying,** because the clashing views may be gone.
+
+From the last pass (one declaration per class):
+
+- **Several placeholder views are often one RTTI class.** Check vtable slots, field offsets and address
+  neighbourhood.
+- **A function that returns `this` is a constructor;** `throw()` on its declaration removes the exception frame
+  around `new`.
+- **Take `class` or `struct` from the RTTI type name.** A wrong key shows only in the vtable check.
+- **A constructor in an element type changes `new T[n]`.** Keep the element plain and put the constructor in a
+  derived struct.
+- **`template <> K<T>::~K();`** declares a member instantiated elsewhere, and VC8 then assumes it may throw.
+- **VC8 emits `??_G` for a class with a non-virtual destructor and clang does not.**
+- **Random include orders** recover functions that depend on the number of declarations, not losses caused by
+  sharing a file.
