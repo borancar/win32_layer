@@ -331,3 +331,18 @@ Thirty of 32 refused pairs were settled.
 - **Two copies of one constructor can differ in store order.** Look for the order that serves both.
 - **Macros that shape a header count only at its first include,** so they go at the top of the joined file.
 - **Text tools that split declarations must handle a function heading over two lines.**
+
+## Order inside a file, and helpers, after the joins
+
+A further pass removed about 400 out-of-order steps and 450 extra functions.
+
+- **VC8 emits a function only after every function of the same file that it calls.** A call to a higher address
+  therefore proves a file boundary; 22 were found this way.
+- **Compiler-made functions and templates come at the end of the file, and so does everything that calls them.**
+  A codeless device can pull them forward; often the function has to move in the same step.
+- **Many invented helpers are library overloads** (the `math.h` float forms) or typed list iterators.
+- **After naming identical-byte functions, check the vtable slots;** byte matching accepts a swapped pair.
+  Classes without a vtable have no such check.
+- **Exclude unmatched functions from automatic rewrites;** byte checks cannot protect them.
+- **An explicit empty virtual destructor stores the vtable and an implicit one does not,** so the bytes show which
+  the original had.
