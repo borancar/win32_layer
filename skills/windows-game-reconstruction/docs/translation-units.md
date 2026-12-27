@@ -380,3 +380,14 @@ From matching the cuts and joins that lost functions:
   did not.
 - **Splitting a file can copy a global's definition into every part.** Matching stays clean but the whole-image
   link fails, and a check script that only filters output then just omits its lines. Check the lines are there.
+
+From a further layout pass:
+
+- **Files that alternate and lose matches when joined are often one text with the boundary at another address.**
+  Try every address as the limit, and name the definition that costs the match.
+- **Register knowledge shows boundaries.** VC8 knows which registers a function of the same unit leaves alone; a
+  caller that does not use that knowledge was in another unit.
+- **The image calls it but the join inlines it:** `__declspec(noinline)` on the callee if no caller inlines it,
+  otherwise `#pragma inline_depth(0)` around that caller. Check the cut first.
+- **Macro definitions affect registers** in sensitive functions just as declared names do.
+- **Strays in the link map may be template or inline members** the linker took from the first object holding them.
