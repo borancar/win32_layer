@@ -263,3 +263,16 @@ A first pass took the same project from 814 to 727 source files.
 - **Put the new include in front of the view it replaces,** not behind the file's last include.
 - **Splitting a raw byte array into fields breaks old indexing into it.** The bytes written are the same and
   matching passes; only an array-bounds sanitizer run reports the access. Search for the array name after a split.
+
+From a second pass (727 to 690 files):
+
+- **A join that loses a deleting destructor** usually means the destructor was inline in the original file.
+  Marking it inline recovered most of them.
+- **A join tool must not count a difference an input already had** as a new loss.
+- **A macro that adds members to a shared class blocks joins.** Free helpers taking the object usually compile
+  to the same code.
+- **A function that loses its body in the second build can be the only sign of a bug there.** A tool had moved a
+  loop in front of a macro that only the second compiler expands, which zeroed a count just after it was read.
+  Matching could not see it; read the caller before treating it as bookkeeping.
+- **Text tools must treat a macro without a semicolon as its own statement.**
+- **A static array-bounds warning pass** catches indexing into split arrays, at constant offsets only.
