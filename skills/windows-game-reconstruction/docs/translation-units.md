@@ -547,3 +547,15 @@ From a pass that gave classes their real bases:
 - **Functions behind an implicit deleting destructor at the end of a file usually belong to the next unit.**
 - **Without virtual functions, VC8 emits a deleting destructor only where a unit deletes an object;** a second
   compiler never does, so define it for the second build under VC8's name.
+
+From a pass on vtables that differed:
+
+- **Check the checker first:** most "shorter" and "not emitted" vtables came from padding counted as slots and
+  from binding rows of classes no source has any more.
+- **The compiler knows the registers of a function defined earlier in the unit.** If a match needs the callee to
+  be invisible, there is a unit limit between the two.
+- **A class with its real virtuals, written as constructor, destructor, then the rest, usually gives the
+  original order without any device.**
+- **A helper that stores a vtable address into `*this` and returns `this` is a constructor;** one it calls first
+  is its base class. A base field stored before the own vtable means the base constructor was inlined.
+- **Try real types before tuning the count of declared names.**
