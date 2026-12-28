@@ -505,3 +505,14 @@ From a pass on duplicated value types:
 - **After restoring sources, rebuild the objects before comparing;** stale objects hide lost matches.
 - **After type merges, re-run the check for name-count sensitive functions;** several lose their registers each
   time.
+
+From a pass that moved bodies from invented classes to real ones:
+
+- **A stand-in beside an emitted real member means the original unit saw the real class,** so it belongs in a
+  header.
+- **A function that names an inline waits a pass itself;** try several hosts.
+- **Matching bytes do not prove identity;** check what the callers target.
+- **Small functions at a fixed spacing, repeated across units, are one template.**
+- **Compare order between builds only over the addresses both have.**
+- **A /GS cookie tells a character array from a word array** in otherwise identical types.
+- **A member named only by a codeless device needs `__attribute__((used))`** under a second compiler.
