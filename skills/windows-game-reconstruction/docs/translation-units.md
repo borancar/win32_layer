@@ -391,3 +391,17 @@ From a further layout pass:
   otherwise `#pragma inline_depth(0)` around that caller. Check the cut first.
 - **Macro definitions affect registers** in sensitive functions just as declared names do.
 - **Strays in the link map may be template or inline members** the linker took from the first object holding them.
+
+From a further pass on helpers and order:
+
+- **VC8 emits an inline member where its body stands, not where it is used.** Moving bodies out of the class to
+  their address frees moves that moving functions could not.
+- **`if (0) { p->f(); }` makes VC8 emit `f` without adding code,** and places it only if its class is not already
+  defined further up the file.
+- **Identical bytes do not show which file emitted a function.** Assign stand-in addresses only when helpers and
+  order steps fall together.
+- **A symbol row for a function that is only declared is dangerous:** a binding tool silently used another
+  overload and the native build crashed, with every static check green.
+- **Adjustor thunks were ordered by the compiler's heap addresses.** Run the compiler with address randomisation
+  off (`setarch -R`) so measurements repeat.
+- **Cuts and moves leave repeated declaration blocks behind;** scan for them after each.
