@@ -536,3 +536,14 @@ From a pass on deleting destructors:
   order, and name the destructor and the non-virtual ones, never a virtual one (that creates a thunk).
 - **If a caller's registers change when a function moves into the class,** it was not inline in the original.
 - **A trial script must count a vanished address as a loss;** "0 different" alone does not.
+
+From a pass that gave classes their real bases:
+
+- **RTTI base attribute 77 means a protected or private base, 64 a public one;** getting it right fixes the
+  class's type records.
+- **A free `__stdcall` function in a vtable is an override that ignores `this`;** a naked `jmp [vtable+n]` is a
+  virtual function calling another with its own arguments.
+- **A virtual lying in the range of a unit that only uses the class has its body in the class.**
+- **Functions behind an implicit deleting destructor at the end of a file usually belong to the next unit.**
+- **Without virtual functions, VC8 emits a deleting destructor only where a unit deletes an object;** a second
+  compiler never does, so define it for the second build under VC8's name.
