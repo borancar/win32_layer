@@ -440,3 +440,12 @@ From a pass on value types and invented templates:
 - **Including `<math.h>` in a shared header switches calls to the `float` overloads;** the `double` calls then
   need a `(double)` argument.
 - **A type rename must skip string literals** and cover the hand-maintained binding tables.
+
+From a pass where the order tools stopped gaining:
+
+- **Variables used by one stretch only, and direct calls, decide a cut.** `.rdata` constants do not; they follow
+  the functions across files.
+- **A type passed by value bitwise had no user copy constructor;** adding one changes the callers.
+- **Check order moves against the whole image.** A move that improves one object can push the bad step to a file
+  boundary.
+- **Tools that move functions must carry their address comments.**
