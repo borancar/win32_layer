@@ -559,3 +559,15 @@ From a pass on vtables that differed:
 - **A helper that stores a vtable address into `*this` and returns `this` is a constructor;** one it calls first
   is its base class. A base field stored before the own vtable means the base constructor was inlined.
 - **Try real types before tuning the count of declared names.**
+
+From the pass that left no object interleaving:
+
+- **VC8 uses the registers of a plain function defined earlier in the unit, not those of an inline one.** If a
+  caller breaks when its callee moves in, try the callee as an inline member before calling it a unit limit.
+- **If a caller matches only with a plain callee in front of it, both are in one unit.**
+- **A register hack on a declaration suggests the callee is defined earlier in the same unit.**
+- **A relocation the matcher only "learns" can hide a wrong class or wrong field order;** report names that
+  resolve to several addresses.
+- **A checker driven by a symbol list must also report what is emitted but not listed.**
+- **A second compiler can see a trivial destructor where the header hides the real one;** make the build reject
+  a deleting destructor of a trivially destructible class.
