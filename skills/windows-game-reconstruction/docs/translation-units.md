@@ -516,3 +516,14 @@ From a pass that moved bodies from invented classes to real ones:
 - **Compare order between builds only over the addresses both have.**
 - **A /GS cookie tells a character array from a word array** in otherwise identical types.
 - **A member named only by a codeless device needs `__attribute__((used))`** under a second compiler.
+
+From a pass that brought functions back to their own file:
+
+- **A run of small inline class members in the middle of a file marks the start of another unit,** because VC8
+  writes header bodies first.
+- **The addresses of in-class bodies give the original declaration order of the members.**
+- **An uncalled inline in the image belongs to the first unit that names it;** look for its type among that
+  unit's own extra helpers.
+- **An implicit constructor lands where the struct and the reference to it stand;** a body written in the class
+  lands at the front of the file.
+- **Dropping a second name from a binding table can break the second build** even when the match passes.
