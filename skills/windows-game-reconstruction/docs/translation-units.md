@@ -494,3 +494,14 @@ From a pass on vtable slots and duplicated types:
 - **A binding table may list a name twice on purpose;** removing duplicates can break matches.
 - **A test heap that rejects a bad free and carries on hides the bug;** make the test fail on its message, and
   check weak-symbol differences (scalar against array deleting destructor) after type merges.
+
+From a pass on duplicated value types:
+
+- **If the image has an implicit base constructor,** the derived constructor's source stood just before the
+  function that follows it, and the derived destructor goes right behind that constructor.
+- **An implicit or in-class function comes out behind its first caller;** to place it, move its body out of the
+  class to that spot.
+- **Pass fixed-size text by value as words, not `char[]`,** or VC8 adds the /GS cookie.
+- **After restoring sources, rebuild the objects before comparing;** stale objects hide lost matches.
+- **After type merges, re-run the check for name-count sensitive functions;** several lose their registers each
+  time.
