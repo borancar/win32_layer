@@ -473,3 +473,14 @@ From applying the emission-order rule:
 - **Teach the order model about your own codeless devices,** or its exact predictions fall.
 - **The second compiler can drop a member that only a device names.** Check native coverage by table, not by
   whether the build succeeds.
+
+From a pass that turned stand-ins into members:
+
+- **A vtable slot is the best proof that a function is a member;** so is a member calling it with its own `this`.
+  Second-compiler record layouts map a stand-in's fields onto the class by offset.
+- **Virtual members of a class template defined in the class are emitted instance by instance;** defined behind
+  the template, all constructors come first. For non-virtual members this can make callers inline them.
+- **VC8 numbers overloaded virtuals backwards:** slots swapped against address order suggest one overloaded name.
+- **`&K::virtual` compiles to a vcall thunk;** to reference the function, use a qualified direct call.
+- **A new member can override a base virtual by name.** Only a vtable check catches it.
+- **Mark order-only codeless references apart from the ones the image proves,** so the guesses stay countable.
