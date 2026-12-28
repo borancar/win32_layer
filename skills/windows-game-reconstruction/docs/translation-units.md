@@ -484,3 +484,13 @@ From a pass that turned stand-ins into members:
 - **`&K::virtual` compiles to a vcall thunk;** to reference the function, use a qualified direct call.
 - **A new member can override a base virtual by name.** Only a vtable check catches it.
 - **Mark order-only codeless references apart from the ones the image proves,** so the guesses stay countable.
+
+From a pass on vtable slots and duplicated types:
+
+- **An extra helper byte-equal to an image function usually means a duplicated type.** Compare across all
+  objects, not only within one.
+- **A virtual belongs to the topmost base whose vtable holds the same function in that slot.**
+- **A scan that removes unused address comments must never delete the only record of an address.**
+- **A binding table may list a name twice on purpose;** removing duplicates can break matches.
+- **A test heap that rejects a bad free and carries on hides the bug;** make the test fail on its message, and
+  check weak-symbol differences (scalar against array deleting destructor) after type merges.
