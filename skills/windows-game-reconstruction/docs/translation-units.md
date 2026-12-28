@@ -449,3 +449,17 @@ From a pass where the order tools stopped gaining:
 - **Check order moves against the whole image.** A move that improves one object can push the bad step to a file
   boundary.
 - **Tools that move functions must carry their address comments.**
+
+## The order VC8 emits a unit in
+
+Measured with small experiments on cl 14.00; this explains why sorting and moving functions stops gaining.
+
+- **cl goes over the unit's functions in repeated passes, in the order the front end wrote them,** and emits one
+  once every function of the unit that it calls, or takes the address of, is out. References count even when the
+  call is inlined. The model was exact on 120 random call graphs without recursion, and only partly right with
+  recursion.
+- **Missing references are therefore the usual cause of wrong order:** a vtable store written out by hand where
+  the original called a static function, or a call through a view class or second name that VC8 sees as external.
+- **The original source order is not the address order:** a constructor often stood first and is emitted late.
+  Do not address-sort files reordered by the model.
+- **Adjustor thunk order is not reachable from source;** one unused declaration reorders all of a class's thunks.
