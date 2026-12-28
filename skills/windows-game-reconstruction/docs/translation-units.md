@@ -405,3 +405,16 @@ From a further pass on helpers and order:
 - **Adjustor thunks were ordered by the compiler's heap addresses.** Run the compiler with address randomisation
   off (`setarch -R`) so measurements repeat.
 - **Cuts and moves leave repeated declaration blocks behind;** scan for them after each.
+
+From a pass that reached the object count:
+
+- **Count objects that hold code, not sources.** Empty sources inflate the figure; take the library share of the
+  Rich header from your own link.
+- **A call to a higher address within one file proves a limit,** except recursion and adjustor thunks. A call
+  that skips the thunk table proves one file.
+- **A join that compiles without loss is not evidence.** Eleven such joins contradicted class spans or a proven
+  limit and were taken back.
+- **An ordinary inline lands in place only if the function that names it is emitted there.** A never-called
+  inline host brings out compiler-made functions only.
+- **Naming a shared inline to fix order can pull it into an earlier object.** Compare the between-file order by
+  address afterwards.
