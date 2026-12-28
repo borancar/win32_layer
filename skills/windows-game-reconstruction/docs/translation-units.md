@@ -463,3 +463,13 @@ Measured with small experiments on cl 14.00; this explains why sorting and movin
 - **The original source order is not the address order:** a constructor often stood first and is emitted late.
   Do not address-sort files reordered by the model.
 - **Adjustor thunk order is not reachable from source;** one unused declaration reorders all of a class's thunks.
+
+From applying the emission-order rule:
+
+- **A static function that stores the vtable marks the end of the first pass:** functions before it mostly refer
+  to nothing in the unit, those after it mostly do.
+- **A plain member with its body in the class is emitted only when an emitted function names it.** That places
+  `??_G` relative to the destructor and the members it takes in.
+- **Teach the order model about your own codeless devices,** or its exact predictions fall.
+- **The second compiler can drop a member that only a device names.** Check native coverage by table, not by
+  whether the build succeeds.
