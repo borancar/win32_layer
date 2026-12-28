@@ -571,3 +571,14 @@ From the pass that left no object interleaving:
 - **A checker driven by a symbol list must also report what is emitted but not listed.**
 - **A second compiler can see a trivial destructor where the header hides the real one;** make the build reject
   a deleting destructor of a trivially destructible class.
+
+From a pass on the order between objects:
+
+- **Order devices go stale as the source improves;** prune after each structural pass. An idle one can pull
+  another unit's function to the top of an object.
+- **A `static inline` helper copied into many objects does not show in the map but shifts distances;** look for
+  one real member behind it.
+- **Place objects in a link by their longest own run, not their first own function.**
+- **An order device that names a constructor with `new` adds an unwind funclet.**
+- **A destructor whose only definition is force-inlined gets no code from a second compiler;** only a coverage
+  table shows it.
