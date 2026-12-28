@@ -428,3 +428,15 @@ From a pass that looked for missing cuts:
 - **A non-inline full specialisation is emitted where written; an explicit instantiation goes to the end of the
   unit.** Works only for members defined outside the class body.
 - **An unused `static` is emitted if a function of the file names it in dead code.**
+
+From a pass on value types and invented templates:
+
+- **To test whether several value types were one class,** replace them across a copy of the tree, rebuild and
+  list the functions that change.
+- **A `noalias` device usually means the body belongs in the header.** An out pointer is often a return value; a
+  constant stored before a loop is often a temporary built inside it.
+- **Invented templates are emitted at the end of the unit and drag their callers along;** write them as plain
+  types.
+- **Including `<math.h>` in a shared header switches calls to the `float` overloads;** the `double` calls then
+  need a `(double)` argument.
+- **A type rename must skip string literals** and cover the hand-maintained binding tables.
