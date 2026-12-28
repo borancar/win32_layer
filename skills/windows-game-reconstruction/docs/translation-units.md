@@ -418,3 +418,13 @@ From a pass that reached the object count:
   inline host brings out compiler-made functions only.
 - **Naming a shared inline to fix order can pull it into an earlier object.** Compare the between-file order by
   address afterwards.
+
+From a pass that looked for missing cuts:
+
+- **What a caller knows about a callee proves or disproves a limit.** If a join makes VC8 use the callee's free
+  registers, drop exception states or inline it, and the image does not, the two were compiled apart.
+- **A run of small header accessors begins a file,** so a run between two classes belongs to the second.
+- **Two identical copies of a static or inline helper mean two files.**
+- **A non-inline full specialisation is emitted where written; an explicit instantiation goes to the end of the
+  unit.** Works only for members defined outside the class body.
+- **An unused `static` is emitted if a function of the file names it in dead code.**
