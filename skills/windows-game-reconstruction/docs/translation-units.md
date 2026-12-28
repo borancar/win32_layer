@@ -527,3 +527,12 @@ From a pass that brought functions back to their own file:
 - **An implicit constructor lands where the struct and the reference to it stand;** a body written in the class
   lands at the front of the file.
 - **Dropping a second name from a binding table can break the second build** even when the match passes.
+
+From a pass on deleting destructors:
+
+- **One jump to a base destructor, beside a deleting destructor that calls the same, means the class declares
+  none.** A written `~K() {}` stores the vtable first.
+- **For the order destructor, members, deleting destructor, constructor:** put those bodies in the class in image
+  order, and name the destructor and the non-virtual ones, never a virtual one (that creates a thunk).
+- **If a caller's registers change when a function moves into the class,** it was not inline in the original.
+- **A trial script must count a vanished address as a loss;** "0 different" alone does not.
