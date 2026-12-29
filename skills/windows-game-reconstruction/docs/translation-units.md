@@ -708,3 +708,10 @@ From a flaky replay gate:
 - **A frame-locked replay must not wait on a real-time thread:** an audio library that plays on its own thread
   makes "is this sound done" depend on machine load. Under lockstep, report a started sound as playing until
   the game ends it. Test a replay gate with every core busy.
+
+From a pass on inline placement:
+
+- **A header inline's body can be placed per unit** (declaration in the header, body in the source), which
+  gives the image's order without moving includes.
+- **The second compiler's vector deleting destructor may ignore the array flag;** a hand-written one for a
+  class whose arrays are deleted must stay. Equal frames do not prove safety: check the heap's bad-free report.
