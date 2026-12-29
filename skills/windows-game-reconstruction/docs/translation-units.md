@@ -715,3 +715,11 @@ From a pass on inline placement:
   gives the image's order without moving includes.
 - **The second compiler's vector deleting destructor may ignore the array flag;** a hand-written one for a
   class whose arrays are deleted must stay. Equal frames do not prove safety: check the heap's bad-free report.
+
+From a pass that found precompiled headers:
+
+- **Constructors and deleting destructors emitted late, behind a block of inlines, point to a precompiled
+  header;** `/Yc` with `#pragma hdrstop` reproduces it in one compile. Delete the old `.pch` first.
+- **Hand-expanded inline calls change function order even when the bytes match.**
+- **Before pruning symbol rows, compare the whole trampoline table (address and target).** Equal frames do not
+  show a wrong binding; the heap report does.
