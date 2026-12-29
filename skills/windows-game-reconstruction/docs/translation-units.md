@@ -741,3 +741,11 @@ From a pass that restored accessors:
 - **A byte match does not check a field offset on a global object** (it is in the relocation), and the same
   offset in an unrelated class also matches: read the receivers and check the linked image's targets.
 - **After turning a read into a call, place the accessor's body in the unit before judging the order.**
+
+From a pass that read unit cuts from inline members:
+
+- **The linker keeps the first copy of an inline, so its address names the first unit that used it:** units
+  before it that should not call it, and later ones that should, show as a list to check.
+- **Every inline a unit uses is written out, even if all calls are expanded:** a helper without an address was
+  never in the original, and a field with no reader in the image was read directly.
+- **Accessor bodies in a class come out in the order written;** move neighbouring accessors together.
