@@ -582,3 +582,12 @@ From a pass on the order between objects:
 - **An order device that names a constructor with `new` adds an unwind funclet.**
 - **A destructor whose only definition is force-inlined gets no code from a second compiler;** only a coverage
   table shows it.
+
+From a pass on helpers and misplaced inlines:
+
+- **When an extra helper has a twin in the image and the twin's object also emits the extra,** the extra is
+  usually the real function and the address belongs to an invented stand-in. Check those first.
+- **VC8 emits an inline where its body stands.** For a header inline found in the middle of a file, the body
+  belongs at that place in its home file; try that before any order device.
+- **A device idle in its own object can matter in the linked image;** check pruning against the link.
+- **A script that moves definitions can cross a preprocessor conditional;** compare the second build whole.
