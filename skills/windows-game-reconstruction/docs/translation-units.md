@@ -733,3 +733,11 @@ From a pass on the shared precompiled header:
   with realistic library includes first.
 - **A template instance waits like a precompiled inline, and an implicit function makes the first function
   naming it wait:** a late constructor alone does not prove a header.
+
+From a pass that restored accessors:
+
+- **Count field readers before and after each unit's first template instance** to see which fields had inline
+  accessors in the shared header, without any source.
+- **A byte match does not check a field offset on a global object** (it is in the relocation), and the same
+  offset in an unrelated class also matches: read the receivers and check the linked image's targets.
+- **After turning a read into a call, place the accessor's body in the unit before judging the order.**
