@@ -660,3 +660,13 @@ From a pass on small value classes and list walks:
 - **A masked search of an extra's bytes in the image finds its real home.**
 - **Integer arguments are computed after an inlined `if`; a class passed by value is computed before it.**
 - **A function template used as a helper sends its caller to the end of the unit.**
+
+From a pass that joined private list classes:
+
+- **A list constructor with two bodies may be one:** with a growth step of 0 the inlined constructor stores
+  `capacity / 10` last; an explicit step is stored before the counters.
+- **Call targets name a list's element type:** follow add, insert, clear and the destructor through the thunks.
+- **A `template <>` member without `inline` changes its callers' registers.**
+- **A second compiler needs `extern template` in the header for a list destructor with an incomplete element.**
+- **A trial script that rebuilds the baseline hides lost matches;** the matcher also counts any object that
+  matches while the link may take another copy.
