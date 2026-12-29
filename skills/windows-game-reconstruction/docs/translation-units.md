@@ -758,3 +758,11 @@ From a pass of joins on inline evidence:
   hand. A misplaced inline usually belongs to the unit whose inlines follow it.
 - **A destructor written in the source file puts it at that place and the deleting destructor behind the
   constructor;** an empty one in the class puts both behind the constructor.
+
+From a pass on global initialisers:
+
+- **A dynamic initialiser names its unit by the global it constructs,** when only one unit uses that global.
+- **A forced template instantiation, or two neighbouring files emitting the same class helpers, suggests they
+  are one unit.**
+- **Before regenerating a table, look for its generator:** a table made from your own files can overwrite one
+  holding evidence from the image.
