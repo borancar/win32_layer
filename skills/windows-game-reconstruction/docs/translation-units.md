@@ -601,3 +601,12 @@ From a pass on value types:
   them, and compare only builds from the same directory.
 - **A small value passed by value to an inline helper costs a stack slot once its class has a copy
   constructor;** passing by `const &` avoids it.
+
+From a pass on generated destructors:
+
+- **An empty written constructor and an implicit one give the same code but a different emission order.** Try
+  the implicit one on the base when the derived deleting destructors land at the end of the object.
+- **A free function that repeats a member's body may be a function template instance.** Put new templates in
+  their own header; in a widely included one they changed register allocation.
+- **Judge order by the linked image;** a per-file count can call a file equal that is worse in the link.
+- **Test a form hypothesis over all sources in one run before converting files by hand.**
