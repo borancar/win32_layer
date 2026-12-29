@@ -610,3 +610,12 @@ From a pass on generated destructors:
   their own header; in a widely included one they changed register allocation.
 - **Judge order by the linked image;** a per-file count can call a file equal that is worse in the link.
 - **Test a form hypothesis over all sources in one run before converting files by hand.**
+
+From a pass on inline copies and empty constructors:
+
+- **VC8 emits every inline function it has inlined,** so units linked before a helper's home must not use it;
+  plain member access, with a local reference for `this` and reference parameters where needed, keeps the code.
+- **An unused inline constructor counts as a vtable user** and moves the deleting destructor.
+- **The same masked constructor body once per element type proves a class template,** not a base constructor.
+- **When registers depend on the number of declarations, removing one unused include can restore a match.**
+- **Renaming a binding row hides a lost match from a per-file comparison;** only the full match shows it.
