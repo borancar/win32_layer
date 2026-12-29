@@ -723,3 +723,13 @@ From a pass that found precompiled headers:
 - **Hand-expanded inline calls change function order even when the bytes match.**
 - **Before pruning symbol rows, compare the whole trampoline table (address and target).** Equal frames do not
   show a wrong binding; the heap report does.
+
+From a pass on the shared precompiled header:
+
+- **Where the image puts a library header's inlines shows what the precompiled header held:** inlines in front
+  of a unit's functions were outside it, inlines behind the functions that need none were inside.
+- **`/Yu` and `/Yc` give nearly the same order,** so objects do not tell them apart.
+- **The compiler defers precompiled inlines reliably only with enough in front of them in the header;** test
+  with realistic library includes first.
+- **A template instance waits like a precompiled inline, and an implicit function makes the first function
+  naming it wait:** a late constructor alone does not prove a header.
