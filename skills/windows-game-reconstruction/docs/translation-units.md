@@ -690,3 +690,15 @@ From a pass that joined a library class:
 - **A specialisation of a member whose body is in the class is not emitted without a call;** keep the explicit
   instantiation.
 - **A rename map shared by several stand-ins must be checked against each one's addresses.**
+
+From a pass that merged many stand-ins:
+
+- **Inline functions are emitted in the order their bodies stand in the text,** not of use: the address order
+  shows the original header order of that unit, and include order fixes such steps.
+- **A run of tiny functions at the front of a unit is the set of inline members it uses;** it shows the file
+  cut and the class's accessors. Check thin "view" stand-ins there first.
+- **List every class layout of one size to find all stand-ins of a class at once.**
+- **A field's signedness shows in the jump after a compare.**
+- **`throw()` on a constructor changes its callers' exception frames,** so its macro must precede the first
+  include of that header.
+- **Automated renames must skip string literals,** except those holding mangled names.
