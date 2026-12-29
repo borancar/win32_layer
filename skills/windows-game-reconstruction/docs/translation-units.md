@@ -632,3 +632,11 @@ From a pass that wrote out helpers and counted what is left:
   member's real type is probably another class with the same constructor.
 - **After a while, count what is left by cause** (known source form, not reachable, unexplained) before
   spending more rounds.
+
+From a pass on constructor twins:
+
+- **When no body gives a constructor's store order, try base or member constructors in the initialiser list;**
+  a box may derive from a point and a size.
+- **Stand-ins with neighbouring addresses can be one class cut across two files;** join the files first.
+- **Judge order by the whole link, not by one object's steps.**
+- **A second build can succeed while a function has no code;** read the coverage table before each commit.
