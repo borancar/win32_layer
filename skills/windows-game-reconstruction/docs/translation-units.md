@@ -679,3 +679,14 @@ From a pass that named list element types:
 - **A destructor defined in a shared header is emitted too early;** declare it in the class and define it
   `inline` at its own place in each source.
 - **Order devices go idle after a type join;** try each file's devices again.
+
+From a pass that joined a library class:
+
+- **A port that binds overloads by class and name must fail on ambiguity:** two overloads bound to one address
+  corrupt the stack on a path tests may never take.
+- **An inline member the unit calls is emitted where the class stands,** even if every call is inlined; a new
+  convenience member is therefore an extra function.
+- **A function calling a template member the unit has not named moves to the end of the unit.**
+- **A specialisation of a member whose body is in the class is not emitted without a call;** keep the explicit
+  instantiation.
+- **A rename map shared by several stand-ins must be checked against each one's addresses.**
