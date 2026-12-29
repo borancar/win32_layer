@@ -650,3 +650,13 @@ From a pass on type joins:
 - **A class argument written `f(x)` is built in place; `f(T(x))` makes a local and copies it.**
 - **A `noinline` body visible in the same source changes the caller's registers.**
 - **A class size is proven by any allocation in the image,** not only the first.
+
+From a pass on small value classes and list walks:
+
+- **Try constants as constructor arguments, or default-construct a member and assign it in the body,** before
+  refusing a type join.
+- **Inline copies of a member are usually unnecessary:** VC8 inlines a plain member defined in the same unit.
+- **When only registers differ in an inlined helper, count its named locals.**
+- **A masked search of an extra's bytes in the image finds its real home.**
+- **Integer arguments are computed after an inlined `if`; a class passed by value is computed before it.**
+- **A function template used as a helper sends its caller to the end of the unit.**
