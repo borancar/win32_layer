@@ -619,3 +619,16 @@ From a pass on inline copies and empty constructors:
 - **The same masked constructor body once per element type proves a class template,** not a base constructor.
 - **When registers depend on the number of declarations, removing one unused include can restore a match.**
 - **Renaming a binding row hides a lost match from a per-file comparison;** only the full match shows it.
+
+From a pass that wrote out helpers and counted what is left:
+
+- **Binding arguments to local references reproduces what inlining binds,** so a written-out helper can still
+  match. Check written-out code for pointers to temporaries: it matches but is undefined for a second compiler.
+- **Marking a function `= delete` makes the second compiler list every use of an operator or overload.**
+- **Static objects each bring several helper functions;** check that the image has them.
+- **VC8 names deleting-destructor thunks `??_E...@@W`,** where clang uses `??_G`; hand-written thunk rows may
+  duplicate them.
+- **When a constructor cannot be written out, the loss is usually in the class holding the member:** the
+  member's real type is probably another class with the same constructor.
+- **After a while, count what is left by cause** (known source form, not reachable, unexplained) before
+  spending more rounds.
