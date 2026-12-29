@@ -640,3 +640,13 @@ From a pass on constructor twins:
 - **Stand-ins with neighbouring addresses can be one class cut across two files;** join the files first.
 - **Judge order by the whole link, not by one object's steps.**
 - **A second build can succeed while a function has no code;** read the coverage table before each commit.
+
+From a pass on type joins:
+
+- **Equal bytes do not prove a type join.** Require field names that fit, and check the order between objects
+  after each batch: a wrong join shows as constructors linked from units where the image has none.
+- **When an inline body must sit at a given place, declare it only and define it there;** a body inside the class
+  lands too early.
+- **A class argument written `f(x)` is built in place; `f(T(x))` makes a local and copies it.**
+- **A `noinline` body visible in the same source changes the caller's registers.**
+- **A class size is proven by any allocation in the image,** not only the first.
