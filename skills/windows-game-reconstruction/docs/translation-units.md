@@ -670,3 +670,12 @@ From a pass that joined private list classes:
 - **A second compiler needs `extern template` in the header for a list destructor with an incomplete element.**
 - **A trial script that rebuilds the baseline hides lost matches;** the matcher also counts any object that
   matches while the link may take another copy.
+
+From a pass that named list element types:
+
+- **A vector deleting destructor names the element type:** it pushes the element size and its destructor. An
+  extra one with the same pair as one in the image is a second class of that record.
+- **`p->~T()` emits the deleting destructor in VC8; `p->T::~T()` does not.**
+- **A destructor defined in a shared header is emitted too early;** declare it in the class and define it
+  `inline` at its own place in each source.
+- **Order devices go idle after a type join;** try each file's devices again.
