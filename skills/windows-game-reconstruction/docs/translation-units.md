@@ -749,3 +749,12 @@ From a pass that read unit cuts from inline members:
 - **Every inline a unit uses is written out, even if all calls are expanded:** a helper without an address was
   never in the original, and a field with no reader in the image was read directly.
 - **Accessor bodies in a class come out in the order written;** move neighbouring accessors together.
+
+From a pass of joins on inline evidence:
+
+- **If joining two files changes a caller's code, the callee was inline:** a plain function compiled in front of
+  its caller changes the caller's registers.
+- **An inline with no call in the image was expanded in the unit where it stands;** look there for its body by
+  hand. A misplaced inline usually belongs to the unit whose inlines follow it.
+- **A destructor written in the source file puts it at that place and the deleting destructor behind the
+  constructor;** an empty one in the class puts both behind the constructor.
