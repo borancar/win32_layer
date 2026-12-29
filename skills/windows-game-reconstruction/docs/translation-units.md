@@ -591,3 +591,13 @@ From a pass on helpers and misplaced inlines:
   belongs at that place in its home file; try that before any order device.
 - **A device idle in its own object can matter in the linked image;** check pruning against the link.
 - **A script that moves definitions can cross a preprocessor conditional;** compare the second build whole.
+
+From a pass on value types:
+
+- **If a default constructor writes constants and the image has no function for it,** try another constructor
+  called with those constants.
+- **If a helper has an empty constructor, try the clearing class first;** the optimiser removes the dead stores.
+- **The order of adjustor thunks follows the length of cl.exe's working directory.** Count order steps without
+  them, and compare only builds from the same directory.
+- **A small value passed by value to an inline helper costs a stack slot once its class has a copy
+  constructor;** passing by `const &` avoids it.
