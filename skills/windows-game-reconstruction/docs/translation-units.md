@@ -777,3 +777,13 @@ From a pass that moved initialisers into their units:
   constructors now in view.
 - **Re-run the reordering tool after a round of type changes,** and check each file in the linked image, not
   only in its object.
+
+From a pass that joined views and checked cuts:
+
+- **Whether the compiler expands a call depends on how deep it stands in conditions,** even conditions it later
+  removes: a kept call does not prove the body was out of view.
+- **A function with no caller in the image is often an inline member expanded everywhere;** find its text
+  written out by hand.
+- **A direct call to a higher address across a proposed cut refutes the join.**
+- **A function that only sets the vtable is usually a plain destructor,** and explains the exception frames of
+  its users.
