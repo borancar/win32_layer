@@ -795,3 +795,14 @@ From a pass that removed forced no-inlines:
 - **In an image linked without dropping functions, a helper whose bytes equal an uncalled function of the same
   unit is probably that function under another name.**
 - **An assignment operator may need its body in view even where it stays a call.**
+
+## Where the compiler puts a deleting destructor
+
+- **It has no place of its own:** it follows the first function that uses the vtable, and waits for the
+  destructor. Destructor written first gives destructor, then deleting destructor. Constructor first pushes it
+  to the start of the second pass, behind the functions that need nothing and ahead of those that wait.
+- **A class in the precompiled header with an inline constructor** (the implicit copy constructor counts) puts
+  it at that class's place among the precompiled inlines, behind the unit's own functions.
+- **A misplaced deleting destructor usually means missing calls:** functions that waited for an inline member
+  come out early when its text is written out, though the bytes match. Restore the calls; searches over
+  switches and order devices find nothing without them.
