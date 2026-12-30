@@ -766,3 +766,14 @@ From a pass on global initialisers:
   are one unit.**
 - **Before regenerating a table, look for its generator:** a table made from your own files can overwrite one
   holding evidence from the image.
+
+From a pass that moved initialisers into their units:
+
+- **An initialiser shows a class's real constructor and destructor,** which turns stand-ins into real classes.
+  A dynamic initialiser that only registers a destructor is a constant constructor folded into the data.
+- **A function lost by a join can mean a wrong type, not a wrong join:** with a constructor in view the compiler
+  knows more (that an object does not escape, for one).
+- **Signs against a join:** the compiler expands a call the image makes, or callers gain exception frames for
+  constructors now in view.
+- **Re-run the reordering tool after a round of type changes,** and check each file in the linked image, not
+  only in its object.
