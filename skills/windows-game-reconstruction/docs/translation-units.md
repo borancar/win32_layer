@@ -901,3 +901,12 @@ From a pass that named fields:
 - **An include that brings an inline member in front of the precompiled-header stop moves functions;** use a
   forward declaration with the same class-key, which is part of the mangled name.
 - **Merging a view into its class can make a member visible and inlined.**
+
+From a pass that merged views into classes:
+
+- **Check the vtables after merging a view into its class:** a changed parameter type silently turns an
+  override into a new virtual, and the byte match does not notice.
+- **Symbol names inside `__asm__` labels are missed by renames;** only the native link finds them.
+- **Without COMDAT folding in the image, two classes that share a function address are the same class,** the
+  best source of merge candidates.
+- **Unused inline classes can still hold the function order;** measure before deleting them.
