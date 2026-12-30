@@ -864,3 +864,11 @@ From a pass that replaced view classes:
   body in the class puts `~T` before the deleting destructor; with the body outside, the deleting one is first.
 - **Map view members by offset from the compiler's record layouts,** after giving each view's members unique
   names.
+
+From a pass that removed casts:
+
+- **The compiler uses what a function of its own unit leaves unchanged.** A caller that matches only when that
+  body is unknown marks a unit boundary between the two.
+- **A constructor may need `throw()`,** or its callers get an exception frame.
+- **Which header comes first can move an inline function;** compare order counts without adjustor thunks,
+  whose order changes with any declaration.
