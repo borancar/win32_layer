@@ -910,3 +910,15 @@ From a pass that merged views into classes:
 - **Without COMDAT folding in the image, two classes that share a function address are the same class,** the
   best source of merge candidates.
 - **Unused inline classes can still hold the function order;** measure before deleting them.
+
+From a pass on forwarders and merged families:
+
+- **The old compiler tail-calls with stack arguments when they pass through unchanged,** so an argument-less
+  stand-in is never needed; a "stdcall" function that hands on the this register is a member.
+- **A view without a destructor replaced by a class with one, under a hand-written `delete this`, releases
+  twice;** check for it in code only one compiler sees.
+- **A member with a copy constructor can make a device emit the vector copy iterator in the wrong unit.**
+- **Allow-lists that hold mangled names must follow a class rename.**
+- **Order counts that include adjustor thunks can depend on the build directory's name;** compare without
+  them.
+- **A freestanding memset written as a loop can be optimised into a call to itself.**
