@@ -787,3 +787,11 @@ From a pass that joined views and checked cuts:
 - **A direct call to a higher address across a proposed cut refutes the join.**
 - **A function that only sets the vtable is usually a plain destructor,** and explains the exception frames of
   its users.
+
+From a pass that removed forced no-inlines:
+
+- **Try deleting `noinline` first; most are unnecessary.** Where one is needed, look at conditions the compiler
+  proves and drops, and at a callee too big because its own callees were inlined.
+- **In an image linked without dropping functions, a helper whose bytes equal an uncalled function of the same
+  unit is probably that function under another name.**
+- **An assignment operator may need its body in view even where it stays a call.**
