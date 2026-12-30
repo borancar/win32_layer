@@ -872,3 +872,11 @@ From a pass that removed casts:
 - **A constructor may need `throw()`,** or its callers get an exception frame.
 - **Which header comes first can move an inline function;** compare order counts without adjustor thunks,
   whose order changes with any declaration.
+
+From a pass that replaced hundreds of views:
+
+- **Replacing a size-1 view with a real class turns `this + N` into scaled arithmetic.** Byte matching cannot
+  see it in code only the other compiler sees: audit the syntax tree for pointer arithmetic on `this`.
+- **A function that moves although its source did not change points at its unit,** or at an include or
+  in-class body added to a shared header.
+- **Replacing views does not by itself reduce casts;** type the real class's fields next.
