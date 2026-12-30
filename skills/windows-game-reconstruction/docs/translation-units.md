@@ -806,3 +806,11 @@ From a pass that removed forced no-inlines:
 - **A misplaced deleting destructor usually means missing calls:** functions that waited for an inline member
   come out early when its text is written out, though the bytes match. Restore the calls; searches over
   switches and order devices find nothing without them.
+
+From a pass that applied the deleting-destructor rule:
+
+- **If restoring a small inline call loses a match, look for a larger enclosing member with a constant
+  argument.**
+- **A function that calls nothing right behind a class's last deleting destructor suggests a new unit;** confirm
+  it in the link, since a cut can lose no match and still worsen the order.
+- **A cut that loses a match because the compiler no longer sees another body is evidence for one unit.**
