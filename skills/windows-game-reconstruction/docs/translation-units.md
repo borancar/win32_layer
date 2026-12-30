@@ -814,3 +814,12 @@ From a pass that applied the deleting-destructor rule:
 - **A function that calls nothing right behind a class's last deleting destructor suggests a new unit;** confirm
   it in the link, since a cut can lose no match and still worsen the order.
 - **A cut that loses a match because the compiler no longer sees another body is evidence for one unit.**
+
+From a pass on where inline members stand:
+
+- **An inline member stands once in the image, in the first unit that calls it, and members of one class stand
+  there in declaration order.** This shows which restored calls are wrong although the bytes match, and which
+  small leftover units are really header inlines.
+- **A `volatile` flag plus a returned pointer in a small function means it returns an object by value.**
+- **A test on a stash revision leaves out untracked files,** and a failed build can leave old logs that look
+  like a pass.
