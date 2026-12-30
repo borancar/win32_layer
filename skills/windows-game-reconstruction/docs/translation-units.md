@@ -880,3 +880,14 @@ From a pass that replaced hundreds of views:
 - **A function that moves although its source did not change points at its unit,** or at an include or
   in-class body added to a shared header.
 - **Replacing views does not by itself reduce casts;** type the real class's fields next.
+
+From a pass that typed fields:
+
+- **Type the field before removing the view;** where the class has `void *` or filler, removing the view only
+  moves the cast.
+- **A cast that converts implicitly is not always redundant:** it can slice, select an overload or change the
+  size read. A cast in a macro body goes only if it says nothing in all uses.
+- **Compare calls and pointer-arithmetic units per function before and after retyping;** the byte match cannot
+  see stride changes in code only the other compiler sees.
+- **A renamed field can be captured by a local or parameter;** check the reverse rename finds as many places.
+- **Splitting filler can leave old accesses past the shortened array;** run a bounds check.
