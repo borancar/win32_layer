@@ -834,3 +834,12 @@ From a pass on look-alike containers:
 - **Fix a conversion's dropped line before running an order search,** which otherwise rearranges around the gap.
 - **After merging types, compare the calls of each weak copy:** a unit seeing the element type incomplete would
   delete it without its destructor.
+
+From a pass on container walks:
+
+- **A class's destructor calls name the element types of its containers;** a wrong type shows at once as a set
+  of new helper functions, and a byte match alone does not prove the type.
+- **The compiler keeps registers across a call to a plain function it has already compiled in the same unit;**
+  if an inline member stops matching, check whether its callee should be inline too.
+- **A specialisation declared in a header with a body only one compiler sees silently drops the function in
+  the other build.**
