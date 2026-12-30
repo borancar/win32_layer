@@ -843,3 +843,13 @@ From a pass on container walks:
   if an inline member stops matching, check whether its callee should be inline too.
 - **A specialisation declared in a header with a body only one compiler sees silently drops the function in
   the other build.**
+
+From a pass that gave globals their real classes:
+
+- **A name with two symbol rows (jump thunk and function) needs both** when two tools read them: one takes the
+  first row and one the last.
+- **A match run can carry on when one object fails to compile;** check every count line, not only the total.
+- **For a class without a virtual destructor clang makes no deleting destructor,** so a native build needs a
+  stand-in for it.
+- **clang emits the array form of the deleting destructor only in units that `new[]` the class,** so link order
+  picks the copy unless that one is made strong; a scalar copy winning leaks and frees the wrong address.
