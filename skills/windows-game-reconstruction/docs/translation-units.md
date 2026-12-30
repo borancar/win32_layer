@@ -891,3 +891,13 @@ From a pass that typed fields:
   see stride changes in code only the other compiler sees.
 - **A renamed field can be captured by a local or parameter;** check the reverse rename finds as many places.
 - **Splitting filler can leave old accesses past the shortened array;** run a bounds check.
+
+From a pass that named fields:
+
+- **The format strings and keys used by an object's save, load and debug functions name its fields;** search
+  them before guessing.
+- **A renamed field can be taken over by a local, a script value or a derived class's field** of the same
+  name; build with the shadow warnings on, for each compiler branch.
+- **An include that brings an inline member in front of the precompiled-header stop moves functions;** use a
+  forward declaration with the same class-key, which is part of the mangled name.
+- **Merging a view into its class can make a member visible and inlined.**
