@@ -853,3 +853,14 @@ From a pass that gave globals their real classes:
   stand-in for it.
 - **clang emits the array form of the deleting destructor only in units that `new[]` the class,** so link order
   picks the copy unless that one is made strong; a scalar copy winning leaks and frees the wrong address.
+
+From a pass that replaced view classes:
+
+- **A view class can hide a dependency as well as invent one:** a call on a view names a function the object
+  does not define, so nothing waits for it. When a function comes out too early, look for calls on views first.
+- **An in-class inline enters the order behind its first user, in class order,** so the image's order gives the
+  order of the declarations.
+- **Class template members come last, in declaration order, one type after the other.** A destructor with its
+  body in the class puts `~T` before the deleting destructor; with the body outside, the deleting one is first.
+- **Map view members by offset from the compiler's record layouts,** after giving each view's members unique
+  names.
