@@ -823,3 +823,14 @@ From a pass on where inline members stand:
 - **A `volatile` flag plus a returned pointer in a small function means it returns an object by value.**
 - **A test on a stash revision leaves out untracked files,** and a failed build can leave old logs that look
   like a pass.
+
+From a pass on look-alike containers:
+
+- **Several near-identical container classes with invented element types are probably one template;** write its
+  members with calls to its own accessors and iterator. Hand-placed specialisations hide this: search for
+  functions with a known member's bytes under another name.
+- **A specialisation of an in-class member is inline and vanishes when nothing calls it;** a lost address then
+  points to a caller under a wrong name.
+- **Fix a conversion's dropped line before running an order search,** which otherwise rearranges around the gap.
+- **After merging types, compare the calls of each weak copy:** a unit seeing the element type incomplete would
+  delete it without its destructor.
