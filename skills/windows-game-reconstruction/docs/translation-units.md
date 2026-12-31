@@ -1013,3 +1013,12 @@ Things that pass the byte match and every gate but are still wrong source:
   the same class's members.
 - **A result that is only what is left in eax means the function returns `void`.**
 - **Score order by the unit's own functions,** ends included.
+
+Header inlines and unit boundaries:
+
+- **The small accessors at the start of an original unit are the header inlines it uses, in `#include` order.**
+  Make them inline members of the real class, call them at their uses, and split big headers so the classes can
+  be ordered.
+- **A second such block inside a file marks another original unit;** one at the end belongs to the next unit.
+- **A member that only an order device names needs its body in the class,** or another compiler emits no code.
+- **A forward declaration costs no order; an added include can.**
