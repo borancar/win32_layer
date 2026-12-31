@@ -1077,3 +1077,9 @@ Thunk order and test gaps:
 - **An inline virtual with its body in the class stands between the constructor and the deleting destructor.**
 - **A wrapper that renames the compiler's directory breaks `../` paths;** skip it for those, and pass its
   debugging variables through.
+
+- **An inline function that is out of place on its own:** let the header only declare it (a macro the source
+  defines) and define it `inline` at the image's place; this also places implicit destructors of plain classes.
+- **Leave adjustor thunks out of any order metric:** their order changes with any declared name.
+- **Know when to stop:** once a step costs one order device each, or depends on where the compiler places
+  library inlines, record the reason and close it.
