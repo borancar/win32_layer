@@ -1022,3 +1022,10 @@ Header inlines and unit boundaries:
 - **A second such block inside a file marks another original unit;** one at the end belongs to the next unit.
 - **A member that only an order device names needs its body in the class,** or another compiler emits no code.
 - **A forward declaration costs no order; an added include can.**
+
+- **The compiler emits a unit's front block in the order the classes are defined,** not used, so the block
+  gives the original header order.
+- **Pairs of identical functions side by side in the image are one class template with two arguments.**
+- **A new template member can drag its callers to the end of the unit;** an explicit specialisation in the
+  header takes them back. With the body inside the class a later specialisation is inline, so define it outside.
+- **Judge a mismatched copy of a shared function by the copy the linker keeps.**
