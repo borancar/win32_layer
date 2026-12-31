@@ -1049,3 +1049,14 @@ How cl.exe orders a unit:
 - **A function can wait a pass for a call that is later optimised away,** so empty leaves next to a class are
   candidates.
 - **If a layout count moves without a reason, rebuild the unchanged revision first.**
+
+Applying the pass recipe:
+
+- **If the image's second pass is one long run, put that block, in image order, before the first-pass block;**
+  what it calls then stands behind it and waits a pass by itself. Small classes with implicit functions in
+  between can defeat this.
+- **A function emitted a pass early often has a member call written out by hand,** or a second name for a
+  function hides the reference.
+- **Interface and small derived classes without a declared constructor give the grouping.**
+- **Keep standard headers the original did not precompile out of your precompiled part.**
+- **A tool that shows each unit's functions, image against build, makes the passes visible.**
