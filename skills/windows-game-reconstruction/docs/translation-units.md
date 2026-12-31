@@ -987,3 +987,12 @@ From a pass that unified globals:
 - **A constructor in a header is emitted where the unit first needs it;** if the image has it among one file's
   functions, define it there.
 - **When two symbol rows share a name the last one gives the address,** so a thunk's row goes before the body's.
+
+From a later pass over the same order:
+
+- **Run the ordering tool again after many type joins;** they make better orders possible.
+- **When a widely included class gets new members, try each declaration alone;** removing an unused
+  declaration can pay for a new one.
+- **A destructor that frees fields of the list object itself shows the list head derives from the node.**
+- **A temporary marker in a scripted replacement must not occur in mangled names.**
+- **For a field named from a key, trust the string-table key over the guessed name.**
