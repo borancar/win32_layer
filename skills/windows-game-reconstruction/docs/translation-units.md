@@ -922,3 +922,13 @@ From a pass on forwarders and merged families:
 - **Order counts that include adjustor thunks can depend on the build directory's name;** compare without
   them.
 - **A freestanding memset written as a loop can be optimised into a call to itself.**
+
+From a pass that followed shared addresses:
+
+- **Classes sharing a function address are the best merge clue,** but a kept view pair proves only the call
+  address, not the class: check pairs whose view is just a forwarder's argument.
+- **A free function that jumps to a member with a stack argument is `__stdcall`;** `__cdecl` pushes the
+  argument again.
+- **A two-int class by value and two ints give the same callee bytes;** only the caller's jump tells them apart.
+- **A twin line in an order census often means a function stands under a wrong name.**
+- **A build step that edits sources runs before staging,** or the commit differs from the tested tree.
