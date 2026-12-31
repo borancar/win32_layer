@@ -1060,3 +1060,14 @@ Applying the pass recipe:
 - **Interface and small derived classes without a declared constructor give the grouping.**
 - **Keep standard headers the original did not precompile out of your precompiled part.**
 - **A tool that shows each unit's functions, image against build, makes the passes visible.**
+
+Thunk order and test gaps:
+
+- **The compiler orders a class's adjustor thunks by heap address,** which the environment, the length of the
+  directory name and address randomisation change. Run it with a fixed environment and directory name (a mount
+  namespace does it) to get one object in every tree.
+- **The deleting destructor stands right behind its class's first constructor;** an implicit function right
+  behind its first caller. Macros that add copy or delete members push it to the end of the unit.
+- **A first-pass function cannot stand behind later-pass ones,** so that pattern marks a wrong file boundary.
+- **Check that some test actually writes each file format;** calling the save functions from a script is not
+  saving a game.
