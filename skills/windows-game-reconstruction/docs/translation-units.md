@@ -967,3 +967,14 @@ From a pass that corrected wrong joins:
 - **A join can worsen the target class** (a return type decays to int): read the diff of the class.
 - **A symbol row for an overload with no definition passes the byte match;** only the second build's link
   catches it.
+
+From a pass that gave virtual slots one name:
+
+- **Joining views can change the real class's virtual** (a parameter or return type) with the byte match still
+  clean; only a vtable check sees it.
+- **Joins made in parallel copies chain;** after merging, follow each name to its end, constructors and
+  destructors included.
+- **A body moved into its class can pass for every object and still change which object supplies it in the
+  linked image.**
+- **Check the revision a smoke run prints:** an intent-to-add entry can make a stash revision come out empty
+  and the run test the last commit.
