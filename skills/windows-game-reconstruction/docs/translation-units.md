@@ -1029,3 +1029,12 @@ Header inlines and unit boundaries:
 - **A new template member can drag its callers to the end of the unit;** an explicit specialisation in the
   header takes them back. With the body inside the class a later specialisation is inline, so define it outside.
 - **Judge a mismatched copy of a shared function by the copy the linker keeps.**
+
+- **A class defined in the .cpp puts its inline members at that place;** a class in a header puts them in the
+  front block, in class order. A front block in the middle of a file starts the next unit.
+- **Many order devices naming one function of the same file suggest a wrong unit boundary.**
+- **A leaf that writes a constant and returns `this` is a constructor;** let its callers build the object to
+  prove it.
+- **A virtual with its body in the class is emitted at the vtable's first use,** with the deleting destructor
+  right behind it.
+- **Read a source-rewriting tool before running it;** several here rewrite every source when given no arguments.
