@@ -955,3 +955,15 @@ From a large sweep of view joins:
 - **When a join costs order steps, look for a small header that began to include a big one;** split out light
   headers.
 - **A join tool that skips a source directory needs that directory checked by hand** after header changes.
+
+From a pass that corrected wrong joins:
+
+- **A call through a cast of `x + offset` to a large class means the function belongs to the member at that
+  offset,** not to that class.
+- **Unexplained zero stores at the start of a constructor are the members' own constructors.**
+- **When only the order of one floating sum differs, try adding through a reference.**
+- **Before a round of joins, give placeholder virtual slots their real signature** and remove macros that hide
+  constructors; both block many joins.
+- **A join can worsen the target class** (a return type decays to int): read the diff of the class.
+- **A symbol row for an overload with no definition passes the byte match;** only the second build's link
+  catches it.
