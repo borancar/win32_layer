@@ -1071,3 +1071,9 @@ Thunk order and test gaps:
 - **A first-pass function cannot stand behind later-pass ones,** so that pattern marks a wrong file boundary.
 - **Check that some test actually writes each file format;** calling the save functions from a script is not
   saving a game.
+
+- **A function emitted a pass early often has an inline call written out by hand:** a serialiser's
+  save-or-load branch, or a field read whose accessor exists in the image.
+- **An inline virtual with its body in the class stands between the constructor and the deleting destructor.**
+- **A wrapper that renames the compiler's directory breaks `../` paths;** skip it for those, and pass its
+  debugging variables through.
