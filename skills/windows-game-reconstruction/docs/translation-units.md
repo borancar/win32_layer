@@ -996,3 +996,12 @@ From a later pass over the same order:
 - **A destructor that frees fields of the list object itself shows the list head derives from the node.**
 - **A temporary marker in a scripted replacement must not occur in mangled names.**
 - **For a field named from a key, trust the string-table key over the guessed name.**
+
+Things that pass the byte match and every gate but are still wrong source:
+
+- **A raw image address written as a number** points nowhere in a rebuilt image. Search the sources for values
+  between the code base and the end of data, in decimal too.
+- **A function that stores a vtable constant is a constructor or destructor in disguise;** write it as one.
+- **A block that copies a pointer to a temporary to read one field is an inlined accessor.**
+- **Changing a return type from int to pointer scales `F() + n`;** check the callers.
+- **Try string and float literals before named constants;** most match.
