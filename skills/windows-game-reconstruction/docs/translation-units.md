@@ -978,3 +978,12 @@ From a pass that gave virtual slots one name:
   linked image.**
 - **Check the revision a smoke run prints:** an intent-to-add entry can make a stash revision come out empty
   and the run test the last commit.
+
+From a pass that unified globals:
+
+- **Find the real object behind a global and type its interface slots first;** the views then disappear in
+  groups and still match.
+- **A small function that is called where the compiler would inline it marks a file boundary.**
+- **A constructor in a header is emitted where the unit first needs it;** if the image has it among one file's
+  functions, define it there.
+- **When two symbol rows share a name the last one gives the address,** so a thunk's row goes before the body's.
