@@ -1038,3 +1038,14 @@ Header inlines and unit boundaries:
 - **A virtual with its body in the class is emitted at the vtable's first use,** with the deleting destructor
   right behind it.
 - **Read a source-rewriting tool before running it;** several here rewrite every source when given no arguments.
+
+How cl.exe orders a unit:
+
+- **The compiler goes over a unit's functions repeatedly and emits each once everything it refers to is out,**
+  so the image shows the passes as ascending runs.
+- **Recipe:** order the source class by class: constructor, then the later-pass functions, then the first-pass
+  ones. A function the image emits a pass later than yours has an inline member written out by hand; one you
+  emit too late uses an inline of the precompiled part.
+- **A function can wait a pass for a call that is later optimised away,** so empty leaves next to a class are
+  candidates.
+- **If a layout count moves without a reason, rebuild the unchanged revision first.**
