@@ -944,3 +944,14 @@ From a pass on a program's main window classes:
   name reproduces that.
 - **A one-byte difference can come from far away in the same function:** swap halves of old and new text to
   find it.
+
+From a large sweep of view joins:
+
+- **Names that share an original address belong to one class,** and so does a global declared with many
+  pointer types; a shared address does not settle a small general type.
+- **A function taking and returning its first pointer argument, with a dead volatile zero, returns a class by
+  value.**
+- **A block of stores in a member's field order is that member's own constructor.**
+- **When a join costs order steps, look for a small header that began to include a big one;** split out light
+  headers.
+- **A join tool that skips a source directory needs that directory checked by hand** after header changes.
