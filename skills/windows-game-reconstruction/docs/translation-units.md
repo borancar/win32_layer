@@ -1005,3 +1005,11 @@ Things that pass the byte match and every gate but are still wrong source:
 - **A block that copies a pointer to a temporary to read one field is an inlined accessor.**
 - **Changing a return type from int to pointer scales `F() + n`;** check the callers.
 - **Try string and float literals before named constants;** most match.
+
+- **VC8 predeclares only the single forms of operator new and delete:** a unit that sees no array declaration
+  calls them for arrays too. The byte match does not see which one is called when one jumps to the other;
+  compare each call target with the image's.
+- **A function that stores a constant 0 or -1 through `this` is a constructor,** and its neighbours are usually
+  the same class's members.
+- **A result that is only what is left in eax means the function returns `void`.**
+- **Score order by the unit's own functions,** ends included.
