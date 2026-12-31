@@ -932,3 +932,15 @@ From a pass that followed shared addresses:
 - **A two-int class by value and two ints give the same callee bytes;** only the caller's jump tells them apart.
 - **A twin line in an order census often means a function stands under a wrong name.**
 - **A build step that edits sources runs before staging,** or the commit differs from the tested tree.
+
+From a pass on a program's main window classes:
+
+- **A container's constructor names the real class of each pointer it stores,** often where a refused merge
+  had the wrong target class.
+- **A constructor written as stores through offsets is often an initialiser list with member constructors;**
+  restoring it can put helper functions back in place.
+- **A forwarder that calls right after entry without loading the this register is an ordinary member call.**
+- **The compiler lays out stack slots differently once it has seen the callee's body;** a declared-only second
+  name reproduces that.
+- **A one-byte difference can come from far away in the same function:** swap halves of old and new text to
+  find it.
