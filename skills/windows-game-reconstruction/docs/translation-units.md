@@ -1121,3 +1121,8 @@ Helpers the image does not have:
 - **cl.exe keeps the body of a `static` function even when every call is expanded** (also `static inline` and
   `__forceinline`). It has no thunk, so lists made from thunks miss it.
 - **Compare each helper's bytes with every image function:** many are a real function under another name.
+
+- **Never hand-write CRT or C++ library code,** in the sources or in the host port: use the toolchain's headers
+  for matching and the host's standard library natively. When the object layouts differ, give the program a handle
+  whose members call a real host object, and put the Windows behaviour in through the library's own hooks
+  (a `codecvt` facet for CR LF, a `filebuf` override for Ctrl-Z, a `ctype` table).
