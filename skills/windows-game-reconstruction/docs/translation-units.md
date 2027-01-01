@@ -1115,3 +1115,9 @@ Helpers the image does not have:
 - **A class holding a `char` array brings the stack cookie;** the same bytes as `int` do not.
 - **Thunks that match nothing may be library templates instantiated in one of your own objects;** use the real
   library classes there.
+
+- **Use the real library classes where the image has library code;** keep the library's names in their own table,
+  compared but counted apart from the game's functions.
+- **cl.exe keeps the body of a `static` function even when every call is expanded** (also `static inline` and
+  `__forceinline`). It has no thunk, so lists made from thunks miss it.
+- **Compare each helper's bytes with every image function:** many are a real function under another name.
