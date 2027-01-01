@@ -1126,3 +1126,7 @@ Helpers the image does not have:
   for matching and the host's standard library natively. When the object layouts differ, give the program a handle
   whose members call a real host object, and put the Windows behaviour in through the library's own hooks
   (a `codecvt` facet for CR LF, a `filebuf` override for Ctrl-Z, a `ctype` table).
+
+- **x87 operand order of inlined code** follows the total number of named locals (period 32), a named sum inside
+  the inlined function, and parentheses; the order of operands in the text does not matter. Compile 32 copies of a
+  function in one source to search them in one run.
