@@ -1097,3 +1097,10 @@ Towards the whole image:
   them when the destructor is in the class and something besides the vtable refers to it.
 - **Data: commit placeholders with the original's type, size and section;** put the values, from the user's own
   binary, into the linked copy of an object, so matching is the same with and without them.
+
+- **In its first pass cl.exe orders functions by the offset of their intermediate code;** the precompiled part
+  and the source's own part each count from 0 and are merged. To place library inlines, put the standard header
+  first in the precompiled part and move headers with inline bodies behind `#pragma hdrstop`.
+- **For a helper the image lacks,** write its text out; if operands then come out swapped, copy the pointer into
+  a new variable. Check first whether it is an image function under another name.
+- **Position moves in jumps:** one size error holds back everything behind it.
