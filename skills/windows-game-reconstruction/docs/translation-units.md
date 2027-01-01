@@ -1086,3 +1086,14 @@ Thunk order and test gaps:
 
 - **Closing table:** end the ordering work with a table of unit, steps and reason, so the open cases can be
   picked up without repeating the search.
+
+Towards the whole image:
+
+- **A range of functions without incremental-link thunks is a static library;** link it as one before measuring
+  addresses.
+- **Measure "functions at their original address" and fix from the front;** each fix extends the exact prefix.
+  The thunk table's size decides where the code begins.
+- **Members defined in a class are emitted at the class's place in the text;** the deleting destructor follows
+  them when the destructor is in the class and something besides the vtable refers to it.
+- **Data: commit placeholders with the original's type, size and section;** put the values, from the user's own
+  binary, into the linked copy of an object, so matching is the same with and without them.
