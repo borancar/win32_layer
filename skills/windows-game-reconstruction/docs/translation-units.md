@@ -1104,3 +1104,14 @@ Towards the whole image:
 - **For a helper the image lacks,** write its text out; if operands then come out swapped, copy the pointer into
   a new variable. Check first whether it is an image function under another name.
 - **Position moves in jumps:** one size error holds back everything behind it.
+
+Helpers the image does not have:
+
+- **The compiler writes out every inline, static or member helper even when all calls are expanded,** so a
+  helper with no address in the image is wrong source. Look first for an image function with the same body.
+- **To remove one and keep the match, reproduce what the call left behind:** a by-value class is a
+  copy-constructed variable; a reference is a pointer variable; scalars are named locals, last argument first;
+  temporaries as arguments need one comma expression to stay alive.
+- **A class holding a `char` array brings the stack cookie;** the same bytes as `int` do not.
+- **Thunks that match nothing may be library templates instantiated in one of your own objects;** use the real
+  library classes there.
