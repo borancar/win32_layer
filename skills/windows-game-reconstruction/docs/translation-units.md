@@ -1130,3 +1130,9 @@ Helpers the image does not have:
 - **x87 operand order of inlined code** follows the total number of named locals (period 32), a named sum inside
   the inlined function, and parentheses; the order of operands in the text does not matter. Compile 32 copies of a
   function in one source to search them in one run.
+
+- **Fix every environment variable the compiler sees,** `TMP` and `TEMP` included: their length changed the
+  function order.
+- **A file-`static` function gets a register convention from VC8 without `/GL`.**
+- **When one unmatched function holds the front,** add a diagnostic link that leaves its extra bodies out, to
+  work on the size errors behind it; never report its count as the state.
