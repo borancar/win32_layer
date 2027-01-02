@@ -1150,3 +1150,13 @@ Data sections:
 - **A virtual declared under another name than the matched function** passes a per-function match and a vtable
   check, and the link then puts 0 or a wrong address in the slot. Have the link report list names no object
   defines, and keep the list empty.
+
+The class hierarchy:
+
+- **Mirror the image's RTTI and check it by tool:** compare every declared class's bases with the image, and fail
+  on a new member call through a cast to another class (a dereferenced cast and a cast-initialised variable too).
+- **Byte matching does not prove a type.** Any class with the member at that offset matches. Type a pointer as the
+  most derived class that every object reaching it has: read the allocation sizes and constructors, and check
+  the run-time vtables under a debugger in a few levels.
+- **A view of part of a class hides the real member types;** declaring the member with its class removes many
+  casts at once.
