@@ -1136,3 +1136,14 @@ Helpers the image does not have:
 - **A file-`static` function gets a register convention from VC8 without `/GL`.**
 - **When one unmatched function holds the front,** add a diagnostic link that leaves its extra bodies out, to
   work on the size errors behind it; never report its count as the state.
+
+Data sections:
+
+- **Order data from the front of each section** and count pieces at their place in the section; addresses are only
+  right once the code in front has the right size.
+- **The linker pads a data contribution by a fifth of its size,** so the gaps give array sizes. Check every shrunk
+  bound against its accesses: the original may read past its table.
+- **VC8 lays out globals that have constructors by a hash of their names;** only the name can order them.
+- **A placeholder's bytes are zero,** so the matcher must check its address against the source's line, never
+  accept any address.
+- **One shared precompiled header with its own object** may be the original's; it moves data into place.
