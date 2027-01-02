@@ -1147,3 +1147,6 @@ Data sections:
 - **A placeholder's bytes are zero,** so the matcher must check its address against the source's line, never
   accept any address.
 - **One shared precompiled header with its own object** may be the original's; it moves data into place.
+- **A virtual declared under another name than the matched function** passes a per-function match and a vtable
+  check, and the link then puts 0 or a wrong address in the slot. Have the link report list names no object
+  defines, and keep the list empty.
